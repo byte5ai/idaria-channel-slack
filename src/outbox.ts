@@ -8,7 +8,7 @@ import {
   type Speaker,
   type SpeakerHistoryStore,
   type SystemNotice,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 
 import { renderSlackAnswer } from './renderer.js';
 

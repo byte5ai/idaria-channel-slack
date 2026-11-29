@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, mock, test } from 'node:test';
 
-import type { ConversationMessageEvent, IncomingTurn } from '@omadia/channel-sdk';
+import type { ConversationMessageEvent, IncomingTurn } from '@idaria/channel-sdk';
 
 import type { SlackSlashCommandPayload } from '../src/inbound.js';
 import {

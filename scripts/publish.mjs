@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * publish.mjs — publish a built plugin ZIP to an Omadia Hub registry.
+ * publish.mjs — publish a built plugin ZIP to an idaria Hub registry.
  *
  * Env:
- *   HUB                target base URL (default https://hub.omadia.ai)
+ *   HUB                target base URL (default https://hub.idaria.ai)
  *   HUB_PUBLISH_TOKEN  Bearer token (required; never pass on the CLI/echo it)
  *   OVERWRITE=true     append ?overwrite=true (dev only — versions are immutable)
  *
@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 
-const HUB = (process.env.HUB ?? 'https://hub.omadia.ai').replace(/\/$/, '');
+const HUB = (process.env.HUB ?? 'https://hub.idaria.ai').replace(/\/$/, '');
 const TOKEN = process.env.HUB_PUBLISH_TOKEN;
 const zipPath = process.argv[2];
 

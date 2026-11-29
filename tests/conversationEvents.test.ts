@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { ConversationMembershipEvent, ConversationMessageEvent, IncomingTurn } from '@omadia/channel-sdk';
+import type { ConversationMembershipEvent, ConversationMessageEvent, IncomingTurn } from '@idaria/channel-sdk';
 
 import { routeSlackEvent } from '../src/eventRouter.js';
 import { SlackChannel, type AccessPolicy, type SlackChannelDeps } from '../src/slackChannel.js';

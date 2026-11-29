@@ -1,15 +1,15 @@
 {
-  "name": "@omadia/channel-slack",
-  "version": "0.7.1",
+  "name": "@idaria/channel-slack",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "main": "dist/plugin.js",
-  "description": "Slack channel for Omadia — Events API webhook (production) or Socket Mode (zero-infra fallback). Routes Slack DMs and @mentions to your agents.",
+  "description": "Slack channel for idaria — Events API webhook (production) or Socket Mode (zero-infra fallback). Routes Slack DMs and @mentions to your agents.",
   "license": "MIT",
-  "homepage": "https://github.com/byte5ai/omadia-channel-slack",
+  "homepage": "https://github.com/byte5ai/idaria-channel-slack",
   "repository": {
     "type": "git",
-    "url": "https://github.com/byte5ai/omadia-channel-slack.git"
+    "url": "https://github.com/byte5ai/idaria-channel-slack.git"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -23,8 +23,8 @@
     "@slack/web-api": "^7.0.0"
   },
   "peerDependencies": {
-    "@omadia/channel-sdk": "*",
-    "@omadia/plugin-api": "*",
+    "@idaria/channel-sdk": "*",
+    "@idaria/plugin-api": "*",
     "express": "^5.0.0"
   },
   "devDependencies": {

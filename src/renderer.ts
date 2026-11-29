@@ -3,7 +3,7 @@ import {
   type OutgoingAttachment,
   type PlainAnswerOptions,
   type SemanticAnswer,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 
 /** The channel type this plugin declares to the SDK's decoration registry. */
 export const SLACK_CHANNEL_TYPE = 'slack';

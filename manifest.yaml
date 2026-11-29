@@ -1,7 +1,7 @@
 schema_version: "1"
 
 # ===========================================================================
-# @omadia/channel-slack — Slack channel (Events API webhook | Socket Mode)
+# @idaria/channel-slack — Slack channel (Events API webhook | Socket Mode)
 # ---------------------------------------------------------------------------
 # Schema of truth: docs/harness-platform/manifest-schema.v1.yaml (section 14).
 # A channel ROUTES turns — it has NO capabilities / playbook of its own. It
@@ -17,18 +17,18 @@ schema_version: "1"
 # ===========================================================================
 
 identity:
-  id: "@omadia/channel-slack"             # === package.json "name"
+  id: "@idaria/channel-slack"             # === package.json "name"
   kind: "channel"
   domain: "slack"
   name: "Slack"
-  version: "0.7.1"                         # === package.json "version"
+  version: "0.8.0"                         # === package.json "version"
   description: "Slack-Channel via Events API (Webhook, prod-empfohlen) oder Socket Mode (Fallback ohne Public-Host). Routet Slack-DMs und @Mentions an deine Agenten."
   authors:
     - name: "byte5 GmbH"
-      email: "info@omadia.ai"
-      url: "https://omadia.ai"
+      email: "info@idaria.ai"
+      url: "https://idaria.ai"
   license: "MIT"
-  homepage: "https://github.com/byte5ai/omadia-channel-slack"
+  homepage: "https://github.com/byte5ai/idaria-channel-slack"
   icon: "./assets/icon.svg"
   categories:
     - "communication"
@@ -38,7 +38,7 @@ compat:
   # registerAgentIdentityProvider, asChannelKey per bot, agent_own_bot, the
   # proactive send's speaker and disposer, RoutineTurnInput.conductorBinding.
   # 0.5.0 raises it to 1.82.0: the conversation provider implements `react`
-  # (plugin-api 1.82.0, channel-sdk 0.3.9; byte5ai/omadia#2151).
+  # (plugin-api 1.82.0, channel-sdk 0.3.9; byte5ai/idaria#2151).
   # 0.7.0 raises it to 1.87.0: typed replies to answer elements use the
   # channel-sdk 0.3.13 PendingInteractiveStore (round G4, criterion 30).
   core: ">=1.87.0 <2.0"
@@ -117,7 +117,7 @@ setup:
       Events API mode: Request URL `<your-base-url>/api/slack/commands`. Socket Mode: no URL needed.
       Optionally add `/agents` the same way (lists the agents available to you).
       Slack does not allow slash commands inside threads: there, write `@YourBot /agent Mira`.
-      The command only forwards its text; the omadia kernel carries it out and answers you privately.
+      The command only forwards its text; the idaria kernel carries it out and answers you privately.
 
       ### 6. Invite the bot to channels
       Run `/invite @YourBot` in each channel you want. DMs work without an
@@ -127,7 +127,7 @@ setup:
       The app in this setup is shared: agents are reached through it with `/agent`.
       An agent can also have a Slack app of its own (own name, avatar and @mention):
       create it from the same app manifest, then enter its credentials on the
-      agent's page in omadia (Channels → Own bots). See the README.
+      agent's page in idaria (Channels → Own bots). See the README.
     de: |
       ## Slack-App anlegen
 
@@ -178,7 +178,7 @@ setup:
       Events-API-Modus: Request URL `<deine-base-url>/api/slack/commands`. Socket Mode: keine URL nötig.
       Optional `/agents` genauso anlegen (listet die Agenten, die dir zur Verfügung stehen).
       Slack erlaubt keine Slash-Commands in Threads: dort `@DeinBot /agent Mira` schreiben.
-      Der Befehl leitet nur seinen Text weiter; der omadia-Kernel führt ihn aus und antwortet dir privat.
+      Der Befehl leitet nur seinen Text weiter; der idaria-Kernel führt ihn aus und antwortet dir privat.
 
       ### 6. Bot in Channels einladen
       In jedem gewünschten Channel `/invite @DeinBot` ausführen. DMs funktionieren
@@ -188,7 +188,7 @@ setup:
       Die App in diesem Setup ist gemeinsam: Agenten erreichst du darüber mit `/agent`.
       Ein Agent kann auch eine eigene Slack-App haben (eigener Name, Avatar und
       @Erwähnung): lege sie aus demselben App-Manifest an und trage ihre Zugangsdaten
-      auf der Agent-Seite in omadia ein (Kanäle → Eigene Bots). Siehe README.
+      auf der Agent-Seite in idaria ein (Kanäle → Eigene Bots). Siehe README.
   fields:
     - key: "bot_token"
       type: "secret"
@@ -265,13 +265,13 @@ permissions:
   filesystem:
     scratch: false
 
-# omadia#838 — declare every capability this channel resolves through
-# `ctx.services.get`, retiring the `@omadia/channel-slack` row in
+# idaria#838 — declare every capability this channel resolves through
+# `ctx.services.get`, retiring the `@idaria/channel-slack` row in
 # `STANDALONE_LEGACY_SERVICE_GRANTS_2026_08_20`.
 #
 # `requires:` — `chatAgent@^1` is the orchestrator-published ChatAgentBundle
 # (`resolveChatAgent` throws "orchestrator unavailable" when absent), and
-# `@omadia/orchestrator` declares `provides: chatAgent@1`, so the capability
+# `@idaria/orchestrator` declares `provides: chatAgent@1`, so the capability
 # resolver resolves the edge and orders the orchestrator first.
 #
 # `optional_requires:` — `channelResolver@1` is the multi-orchestrator

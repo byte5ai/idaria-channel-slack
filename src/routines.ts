@@ -14,8 +14,8 @@
  *    delivers a ref that names an app only while it is still the agent's.
  */
 
-import { isNoReply, type SemanticAnswer } from '@omadia/channel-sdk';
-import type { RoutinesIntegration, RoutineTurnRunner } from '@omadia/plugin-api';
+import { isNoReply, type SemanticAnswer } from '@idaria/channel-sdk';
+import type { RoutinesIntegration, RoutineTurnRunner } from '@idaria/plugin-api';
 
 import { SLACK_CHANNEL_TYPE } from './renderer.js';
 import type { SlackBotLookup } from './slackSendProviders.js';

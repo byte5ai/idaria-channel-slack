@@ -3,7 +3,7 @@ import type {
   ConversationRoster,
   ConversationRosterProvider,
   ConversationRosterRequest,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 
 import { conversationTypeOf } from './conversationEvents.js';
 import { SLACK_CHANNEL_TYPE } from './renderer.js';

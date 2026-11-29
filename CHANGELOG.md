@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+
+<!-- rebrand-keep:start -->
+### Product rename omadia -> idaria
+
+- The plugin id is now `@idaria/channel-slack` (was `@omadia/channel-slack`). Hard cut, no alias for the old id.
+- Peer/dev dependencies moved from `@omadia/{plugin-api,channel-sdk}` to `@idaria/*`; `tsconfig` paths, test bundle externals and the hub URL (`https://hub.idaria.ai`) follow.
+- Setup texts and the Slack app description say idaria. The Slack app an operator created keeps its own name until renamed by hand.
+<!-- rebrand-keep:end -->
+- Unchanged: behaviour, setup fields, routes and webhook paths.
+
 ## 0.7.1
 
 Findings of the live E2E for #6 (2026-11-23), forward-ported from the 0.6.x
@@ -89,9 +100,9 @@ Native facilitators in Slack (issue #6, spec 2043 §5.3, §5.5, §6.4).
 
 ## 0.5.0
 
-Bot reactions (spec 2043 §5.14, byte5ai/omadia#2061). Needs a kernel with
+Bot reactions (spec 2043 §5.14, byte5ai/idaria#2061). Needs a kernel with
 `ConversationSendProvider.react` (channel-sdk 0.3.9, plugin-api 1.82.0;
-ADR 0027, byte5ai/omadia#2151); `compat.core` is now `>=1.82.0 <2.0`.
+ADR 0027, byte5ai/idaria#2151); `compat.core` is now `>=1.82.0 <2.0`.
 
 - **The conversation provider reacts**: it declares `supports.reactions` and
   implements `react`, which sets a thumbs-up (`+1`) through `reactions.add`
@@ -106,7 +117,7 @@ ADR 0027, byte5ai/omadia#2151); `compat.core` is now `>=1.82.0 <2.0`.
 
 ## 0.4.0
 
-An agent's own Slack app (byte5ai/omadia#2042, spec §5.3, §8 item 20). Needs
+An agent's own Slack app (byte5ai/idaria#2042, spec §5.3, §8 item 20). Needs
 a kernel with `registerAgentIdentityProvider` (S7); on an older kernel the
 plugin runs its own app only, as before.
 
@@ -141,8 +152,8 @@ plugin runs its own app only, as before.
 
 ## 0.3.0
 
-Agents as colleagues in Slack (omadia#2042, issue #5). Needs kernel
-omadia#2045 / #2086 / #2087 (S6 branch): do not publish before the kernel is live.
+Agents as colleagues in Slack (idaria#2042, issue #5). Needs kernel
+idaria#2045 / #2086 / #2087 (S6 branch): do not publish before the kernel is live.
 
 - **Plain-text output through the SDK renderer** (`renderer.ts`, `outbox.ts`):
   one emitter for everything this channel says. A name line only where INV-4
@@ -240,7 +251,7 @@ omadia#2045 / #2086 / #2087 (S6 branch): do not publish before the kernel is liv
 ## 0.2.3
 
 - Declare the capabilities this channel resolves through `ctx.services.get`
-  (omadia#838), retiring the `@omadia/channel-slack` row in
+  (idaria#838), retiring the `@idaria/channel-slack` row in
   `STANDALONE_LEGACY_SERVICE_GRANTS_2026_08_20`. `chatAgent@^1` under
-  `requires:` (provided by `@omadia/orchestrator`); `channelResolver@1`
+  `requires:` (provided by `@idaria/orchestrator`); `channelResolver@1`
   under `optional_requires:` (kernel-published, absence survivable).

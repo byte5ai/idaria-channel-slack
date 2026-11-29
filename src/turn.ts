@@ -19,7 +19,7 @@ import {
   type SemanticAnswer,
   type SystemNotice,
   type TurnOrigin,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 
 import type { SlackMessageEvent, SlackTurnMeta } from './inbound.js';
 import type { DeliveryTarget, SlackOutbox } from './outbox.js';

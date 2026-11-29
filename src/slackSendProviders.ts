@@ -1,4 +1,4 @@
-import type { ConversationReaction } from '@omadia/plugin-api';
+import type { ConversationReaction } from '@idaria/plugin-api';
 import type {
   ConversationReactionOutcome,
   ConversationSendOptions,
@@ -7,7 +7,7 @@ import type {
   TargetedDeliveryOutcome,
   TargetedMessage,
   TargetedSendProvider,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 
 import { SYSTEM_SPEAKER, type SlackOutbox } from './outbox.js';
 import { SLACK_CHANNEL_TYPE } from './renderer.js';

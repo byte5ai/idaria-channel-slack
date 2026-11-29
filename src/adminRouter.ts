@@ -36,7 +36,7 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
         ok: true,
         status: 'connected',
         mode: 'webhook',
-        me: { teamId: 'T000', teamName: 'Smoke Test', botUserId: 'U000', botUserName: 'omadia' },
+        me: { teamId: 'T000', teamName: 'Smoke Test', botUserId: 'U000', botUserName: 'idaria' },
         requestUrl: deps.requestUrl ?? null,
         urlVerified: true,
         lastInboundAt: deps.state.lastInboundAt ?? null,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { paceAckText, type AgentSpeaker, type ChatAgent, type IncomingTurn, type SemanticAnswer } from '@omadia/channel-sdk';
+import { paceAckText, type AgentSpeaker, type ChatAgent, type IncomingTurn, type SemanticAnswer } from '@idaria/channel-sdk';
 
 import { buildIncomingTurn, type SlackMessageEvent } from '../src/inbound.js';
 import {

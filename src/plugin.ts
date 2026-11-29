@@ -1,15 +1,15 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import * as channelSdk from '@omadia/channel-sdk';
+import * as channelSdk from '@idaria/channel-sdk';
 import {
   resolveChannelRoute,
   type ChatAgent,
   type ChannelHandle,
   type CoreApi,
   type LogLevel,
-} from '@omadia/channel-sdk';
-import type { PluginContext, RoutinesIntegration } from '@omadia/plugin-api';
+} from '@idaria/channel-sdk';
+import type { PluginContext, RoutinesIntegration } from '@idaria/plugin-api';
 
 import { createAdminRouter } from './adminRouter.js';
 import {
@@ -51,7 +51,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
   const botToken = await ctx.secrets.get('bot_token');
   if (!botToken) {
     throw new Error(
-      '@omadia/channel-slack requires a Bot User OAuth Token (bot_token, xoxb-…) — configure it in the plugin setup',
+      '@idaria/channel-slack requires a Bot User OAuth Token (bot_token, xoxb-…) — configure it in the plugin setup',
     );
   }
 
@@ -72,7 +72,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
   const agent = resolveChatAgent(ctx);
   if (!agent) {
     throw new Error(
-      '@omadia/channel-slack: agent runtime unavailable (getChatAgent) — the agent runtime must be installed and active',
+      '@idaria/channel-slack: agent runtime unavailable (getChatAgent) — the agent runtime must be installed and active',
     );
   }
 
@@ -297,7 +297,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
     const signingSecret = await ctx.secrets.get('signing_secret');
     if (!signingSecret) {
       throw new Error(
-        '@omadia/channel-slack: a public_base_url is set (Events API mode) but no signing_secret — add the Slack app Signing Secret in the plugin setup, or clear public_base_url to use Socket Mode',
+        '@idaria/channel-slack: a public_base_url is set (Events API mode) but no signing_secret — add the Slack app Signing Secret in the plugin setup, or clear public_base_url to use Socket Mode',
       );
     }
 
@@ -337,7 +337,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
   const appToken = await ctx.secrets.get('app_token');
   if (!appToken) {
     throw new Error(
-      '@omadia/channel-slack: no public_base_url set (Socket Mode) but no app_token — add an App-Level Token (xapp-…, scope connections:write), or set public_base_url to use the Events API',
+      '@idaria/channel-slack: no public_base_url set (Socket Mode) but no app_token — add an App-Level Token (xapp-…, scope connections:write), or set public_base_url to use the Events API',
     );
   }
 
@@ -385,7 +385,7 @@ async function initWebhook(channel: SlackChannel, core: CoreApi, state: ReturnTy
  * Resolve the orchestrator's {@link ChatAgent}. Prefers the SDK helper
  * `getChatAgent(ctx)` (the blessed, typed path); falls back to the raw
  * service-registry lookup so the plugin also runs on a host whose
- * `@omadia/channel-sdk` predates the helper (the `chatAgent` service itself
+ * `@idaria/channel-sdk` predates the helper (the `chatAgent` service itself
  * has always been there). Accessed via the namespace so a missing export is
  * just `undefined` at runtime rather than a module-load error.
  */

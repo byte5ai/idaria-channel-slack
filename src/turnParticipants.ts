@@ -1,4 +1,4 @@
-import type { ConversationRosterProvider } from '@omadia/channel-sdk';
+import type { ConversationRosterProvider } from '@idaria/channel-sdk';
 
 /**
  * Who is in a Slack conversation, handed to the kernel for one turn.

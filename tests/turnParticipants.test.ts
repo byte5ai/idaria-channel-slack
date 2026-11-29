@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { ChatAgent, ConversationRoster, ConversationRosterProvider, IncomingTurn } from '@omadia/channel-sdk';
+import type { ChatAgent, ConversationRoster, ConversationRosterProvider, IncomingTurn } from '@idaria/channel-sdk';
 
 import { buildIncomingTurn, type SlackMessageEvent } from '../src/inbound.js';
 import { handleSlackTurn, type TurnDeps } from '../src/turn.js';
