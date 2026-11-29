@@ -2,7 +2,7 @@ import { LogLevel } from '@slack/logger';
 import { WebClient } from '@slack/web-api';
 import type { SlackDirectoryUser } from './slackPeopleDirectory.js';
 
-import type { ConversationMembershipEvent, ConversationMessageEvent, IncomingTurn } from '@omadia/channel-sdk';
+import type { ConversationMembershipEvent, ConversationMessageEvent, IncomingTurn } from '@idaria/channel-sdk';
 
 import {
   conversationTypeOf,

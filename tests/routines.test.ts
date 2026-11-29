@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { ChatAgent, SemanticAnswer } from '@omadia/channel-sdk';
+import type { ChatAgent, SemanticAnswer } from '@idaria/channel-sdk';
 
 import { buildIncomingTurn, type SlackMessageEvent } from '../src/inbound.js';
 import { SlackOutbox } from '../src/outbox.js';
@@ -12,7 +12,7 @@ import { createSlackProactiveSend, createSlackRoutineTurn, parseDeliveryRef } fr
 import { handleSlackTurn } from '../src/turn.js';
 import { BEN, MIRA, RecordingSink, SpyOutbox } from './helpers.js';
 
-const CHANNEL_ID = '@omadia/channel-slack';
+const CHANNEL_ID = '@idaria/channel-slack';
 const MIRA_KEY = 'slack-bot:umira0001';
 
 function apps() {

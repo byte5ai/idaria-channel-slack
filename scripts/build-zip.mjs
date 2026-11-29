@@ -7,7 +7,7 @@
  * host resolves a plugin's bare imports against ITS OWN node_modules, so
  * anything the host doesn't already ship must be inlined. We therefore
  * esbuild-bundle `src/plugin.ts` → `dist/plugin.js` (ESM), keeping only the
- * host-provided peers (`@omadia/*`, `express`) external.
+ * host-provided peers (`@idaria/*`, `express`) external.
  *
  * Steps:
  *   1) esbuild bundle  → dist/plugin.js  (@slack/* inlined)
@@ -15,7 +15,7 @@
  *   3) copy runtime artefacts into out/<id>-<version>-package/
  *   4) zip into out/<id>-<version>.zip
  *
- * Run `npm run typecheck` separately for the tsc gate (needs the @omadia
+ * Run `npm run typecheck` separately for the tsc gate (needs the @idaria
  * type sources from the adjacent middleware checkout — see README).
  */
 
@@ -64,8 +64,8 @@ await build({
   banner: { js: ESM_BANNER },
   external: [
     // Host-provided peers — must NOT be inlined (resolve from host node_modules).
-    '@omadia/channel-sdk',
-    '@omadia/plugin-api',
+    '@idaria/channel-sdk',
+    '@idaria/plugin-api',
     'express',
   ],
 });

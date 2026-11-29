@@ -6,14 +6,14 @@
  * (already a dev dependency) transpiles each `tests/*.test.ts` into
  * `.test-build/` first, bundling the `src/` modules under test directly.
  *
- * `@omadia/channel-sdk` is aliased to a built dist of the omadia kernel's
+ * `@idaria/channel-sdk` is aliased to a built dist of the idaria kernel's
  * channel SDK because the plugin imports runtime values from it (the plain-text
  * renderer, the decoration registry, isNoReply). Default location: the adjacent
- * omadia checkout (same layout the tsconfig `paths` typecheck uses); override
- * with OMADIA_CHANNEL_SDK_DIST=/path/to/harness-channel-sdk/dist/index.js.
- * The SDK itself imports runtime values from `@omadia/plugin-api`, so that is
- * aliased too (OMADIA_PLUGIN_API_DIST, default `middleware/packages/plugin-api`).
- * Build both first: `npm run build` in each package of the omadia checkout.
+ * idaria checkout (same layout the tsconfig `paths` typecheck uses); override
+ * with IDARIA_CHANNEL_SDK_DIST=/path/to/harness-channel-sdk/dist/index.js.
+ * The SDK itself imports runtime values from `@idaria/plugin-api`, so that is
+ * aliased too (IDARIA_PLUGIN_API_DIST, default `middleware/packages/plugin-api`).
+ * Build both first: `npm run build` in each package of the idaria checkout.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -31,17 +31,17 @@ const outDir = join(pkgRoot, '.test-build');
 function distPath(envName, fallback) {
   const path = process.env[envName] ? resolve(process.env[envName]) : resolve(pkgRoot, fallback);
   if (!existsSync(path)) {
-    console.error(`${path} not found. Build the omadia package first or set ${envName}.`);
+    console.error(`${path} not found. Build the idaria package first or set ${envName}.`);
     process.exit(1);
   }
   return path;
 }
 
 const channelSdkDist = distPath(
-  'OMADIA_CHANNEL_SDK_DIST',
+  'IDARIA_CHANNEL_SDK_DIST',
   '../middleware/packages/harness-channel-sdk/dist/index.js',
 );
-const pluginApiDist = distPath('OMADIA_PLUGIN_API_DIST', '../middleware/packages/plugin-api/dist/index.js');
+const pluginApiDist = distPath('IDARIA_PLUGIN_API_DIST', '../middleware/packages/plugin-api/dist/index.js');
 
 const entryPoints = readdirSync(testsDir)
   .filter((f) => f.endsWith('.test.ts'))
@@ -65,8 +65,8 @@ await build({
   sourcemap: 'inline',
   logLevel: 'error',
   alias: {
-    '@omadia/channel-sdk': channelSdkDist,
-    '@omadia/plugin-api': pluginApiDist,
+    '@idaria/channel-sdk': channelSdkDist,
+    '@idaria/plugin-api': pluginApiDist,
   },
   // Bundle the ESM entry as a CJS-safe banner so bundled CJS deps (express,
   // the Slack SDKs) can `require` Node builtins.

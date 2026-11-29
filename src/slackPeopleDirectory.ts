@@ -3,7 +3,7 @@ import {
   type PeopleDirectoryEntry,
   PeopleDirectoryLookup,
   PeopleDirectoryProvider,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 
 /** The slice of a Slack `users.list` member this directory needs. */
 export interface SlackDirectoryUser {

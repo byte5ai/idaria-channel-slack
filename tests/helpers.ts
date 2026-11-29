@@ -1,4 +1,4 @@
-import type { ChatAgent, PaceClock, SemanticAnswer, Speaker, SystemNotice } from '@omadia/channel-sdk';
+import type { ChatAgent, PaceClock, SemanticAnswer, Speaker, SystemNotice } from '@idaria/channel-sdk';
 
 import { SlackOutbox, type SlackSink } from '../src/outbox.js';
 

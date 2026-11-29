@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { rosterStatusOf } from '@omadia/channel-sdk';
+import { rosterStatusOf } from '@idaria/channel-sdk';
 
 import { ROSTER_CACHE_TTL_MS, ROSTER_MAX_MEMBERS, ROSTER_PROFILE_LOOKUPS_MAX, createSlackRosterProvider } from '../src/slackRoster.js';
 

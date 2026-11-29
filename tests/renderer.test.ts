@@ -6,7 +6,7 @@ import {
   REMOVED_DECORATIONS,
   admitDecorations,
   type SemanticAnswer,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 
 import { mdToSlack, renderSlackAnswer, SLACK_CHANNEL_TYPE, SLACK_DECORATIONS } from '../src/renderer.js';
 import { BEN, MIRA, answer, notice } from './helpers.js';

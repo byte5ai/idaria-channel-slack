@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { parseCardReply, renderCardAsText, type ChatAgent, type QuestionCard } from '@omadia/channel-sdk';
+import { parseCardReply, renderCardAsText, type ChatAgent, type QuestionCard } from '@idaria/channel-sdk';
 
 import { SlackOutbox } from '../src/outbox.js';
 import {

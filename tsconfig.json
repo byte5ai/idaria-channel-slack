@@ -17,8 +17,8 @@
     "sourceMap": false,
     "baseUrl": ".",
     "paths": {
-      "@omadia/channel-sdk": ["../middleware/packages/harness-channel-sdk/dist/index.d.ts"],
-      "@omadia/plugin-api": ["../middleware/packages/plugin-api/dist/index.d.ts"]
+      "@idaria/channel-sdk": ["../middleware/packages/harness-channel-sdk/dist/index.d.ts"],
+      "@idaria/plugin-api": ["../middleware/packages/plugin-api/dist/index.d.ts"]
     }
   },
   "include": ["src/**/*.ts"],

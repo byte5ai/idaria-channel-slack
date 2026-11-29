@@ -2,7 +2,7 @@ import type {
   ChannelUserRef,
   ConversationMembershipEvent,
   ConversationMessageEvent,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 
 import { stripMention } from './inbound.js';
 import { SLACKBOT_USER_ID, type SlackMemberProfile } from './slackProfiles.js';
@@ -273,7 +273,7 @@ export class SlackConversationEvents {
 
   /**
    * `bot_present` (eligibility only): a human group message proves this app is
-   * a member, also when it was added long before omadia ran. At most once per
+   * a member, also when it was added long before idaria ran. At most once per
    * conversation every {@link BOT_PRESENT_REEMIT_MS} (the kernel forgets it
    * after 24 h); the sender is `addedBy`, best-effort.
    */

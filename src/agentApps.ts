@@ -3,7 +3,7 @@
  *
  * An operator gives an agent an app of its own: a Slack app created from the
  * same app manifest as the channel's app, named like the agent, installed to
- * the workspace. Its credentials are entered on the agent's page in omadia:
+ * the workspace. Its credentials are entered on the agent's page in idaria:
  * the Bot User OAuth Token (`xoxb-…`) and, matching the channel's transport,
  * the Signing Secret (Events API, `public_base_url` set) or an App-Level
  * Token (`xapp-…`, Socket Mode). The kernel hands them to
@@ -27,7 +27,7 @@ import type {
   ConversationRoster,
   ConversationRosterProvider,
   ConversationRosterRequest,
-} from '@omadia/channel-sdk';
+} from '@idaria/channel-sdk';
 
 import { SLACK_CHANNEL_TYPE } from './renderer.js';
 import { slackBotChannelKey } from './slackChannel.js';

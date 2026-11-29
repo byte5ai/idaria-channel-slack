@@ -1,11 +1,11 @@
-import type { ChannelReadinessProvider, MeetingSourceProvider } from '@omadia/channel-sdk';
+import type { ChannelReadinessProvider, MeetingSourceProvider } from '@idaria/channel-sdk';
 import type {
   ChannelReadinessIssue,
   ChannelReadinessReport,
   SessionCapabilitySnapshot,
   SessionInputCapability,
   SessionOutputCapability,
-} from '@omadia/plugin-api';
+} from '@idaria/plugin-api';
 
 import { SLACK_CHANNEL_TYPE } from './renderer.js';
 import type { AccessPolicy, SlackConversationInfo } from './slackChannel.js';
@@ -45,13 +45,13 @@ export function policyIssueFor(
   if (isDirect(conversationId, info) && !policy.allowDms) {
     return {
       code: 'unsupported_conversation',
-      message: 'direct messages are switched off in the Slack channel settings (allow DMs), so nothing of this conversation reaches omadia',
+      message: 'direct messages are switched off in the Slack channel settings (allow DMs), so nothing of this conversation reaches idaria',
     };
   }
   if (policy.allowlist.size > 0 && !policy.allowlist.has(conversationId)) {
     return {
       code: 'consent_missing',
-      message: 'the Slack channel allowlist does not list this conversation, so only messages of allowlisted members reach omadia: add the conversation id to the allowlist',
+      message: 'the Slack channel allowlist does not list this conversation, so only messages of allowlisted members reach idaria: add the conversation id to the allowlist',
     };
   }
   return undefined;

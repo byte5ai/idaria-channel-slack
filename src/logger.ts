@@ -1,11 +1,11 @@
 import { LogLevel, type Logger } from '@slack/logger';
 
-import type { LogLevel as OmadiaLogLevel } from '@omadia/channel-sdk';
+import type { LogLevel as IdariaLogLevel } from '@idaria/channel-sdk';
 
 /** Sink matching `CoreApi.log` so the Slack clients' chatter can be funnelled
  *  into the channel-scoped logger. */
 export type LogSink = (
-  level: OmadiaLogLevel,
+  level: IdariaLogLevel,
   message: string,
   context?: Record<string, unknown>,
 ) => void;
@@ -19,7 +19,7 @@ export type LogSink = (
  */
 export function makeSlackLogger(emit: LogSink): Logger {
   const forward =
-    (level: OmadiaLogLevel) =>
+    (level: IdariaLogLevel) =>
     (...args: unknown[]): void => {
       const { message, context } = normalise(args);
       emit(level, `[slack] ${message}`, context);

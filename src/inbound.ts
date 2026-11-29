@@ -1,4 +1,4 @@
-import type { IncomingTurn } from '@omadia/channel-sdk';
+import type { IncomingTurn } from '@idaria/channel-sdk';
 
 /**
  * Structural shape of the Slack events we route. Deliberately our OWN minimal
