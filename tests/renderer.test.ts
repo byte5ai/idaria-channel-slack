@@ -34,13 +34,22 @@ test('speaker history is per conversation', () => {
   assert.equal(render(answer('b', BEN), 'slack:C2:1', history), 'b');
 });
 
-test('a colleague contribution is attributed in plain text', () => {
+test('a failed contribution shows the harness failure line', () => {
+  const text = render(
+    answer('Ich habe Ben gefragt.', MIRA, {
+      contributions: [{ id: 'c2', speaker: BEN, text: 'Ben ist nicht erreichbar.', status: 'failed' }],
+    } as Partial<SemanticAnswer>),
+  );
+  assert.equal(text, 'Ich habe Ben gefragt.\n\nBen ist nicht erreichbar.');
+});
+
+test('a delivered colleague contribution is not repeated under the answer (ADR 0379)', () => {
   const text = render(
     answer('Ich habe Ben gefragt (siehe unten).', MIRA, {
       contributions: [{ id: 'c1', speaker: BEN, text: 'Das Budget reicht.', status: 'delivered' }],
     } as Partial<SemanticAnswer>),
   );
-  assert.equal(text, 'Ich habe Ben gefragt (siehe unten).\n\nBen: Das Budget reicht.');
+  assert.equal(text, 'Ich habe Ben gefragt (siehe unten).');
 });
 
 test('a system notice is its own text: no agent name, no attachment', () => {

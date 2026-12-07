@@ -53,7 +53,7 @@ A channel plugin (`kind: channel`). The idaria kernel activates it from `manifes
 **How answers look.** Like a colleague's message: no status line, chip, footer, button or follow-up list.
 
 - One agent in a conversation: no name line. Several agents: a plain `Name:` line where the speaker would otherwise be unclear. The speaker history is kept in memory, so after a restart a conversation is recognised as a multi-agent one again from its second speaker on.
-- What a consulted colleague contributed appears as plain text (`Mira: ...`).
+- A consulted colleague's delivered contribution is not repeated under the answer; only the failure line appears if the consultation did not work (ADR 0379).
 - Messages from the system (for example "this agent is not available to you") are plain text of their own, never under an agent's name.
 - Choices become a numbered list in the text.
 - The AI disclosure line is part of the answer text and follows the operator's frequency setting.
@@ -105,12 +105,12 @@ Use the Events API transport for production. Socket Mode works without a public 
 ## Build from source
 
 ```bash
-npm install
+npm ci
 npm run build   # tsc, emits dist/
-npm test        # node:test via esbuild; needs the built channel SDK of an idaria checkout
+npm test        # node:test via esbuild
 ```
 
-Tests bundle `@idaria/channel-sdk` and `@idaria/plugin-api` from `../middleware/packages/*/dist` (override with `IDARIA_CHANNEL_SDK_DIST` and `IDARIA_PLUGIN_API_DIST`). `@idaria/plugin-api` is provided by the idaria host at runtime (optional peer dep). Link it from a local idaria checkout to build. See [byte5ai/idaria](https://github.com/byte5ai/idaria) for the layout.
+`npm ci` is the whole setup: `@idaria/plugin-api` and `@idaria/channel-sdk` come from npm, pinned exactly in `devDependencies`; no idaria checkout is needed. The `@idaria/plugin-api` version is also the lower bound of `compat.core` in `manifest.yaml`; packaging fails if they differ, so raise both together. At runtime the idaria host provides these packages.
 
 ## License
 

@@ -41,7 +41,9 @@ compat:
   # (plugin-api 1.82.0, channel-sdk 0.3.9; byte5ai/idaria#2151).
   # 0.7.0 raises it to 1.87.0: typed replies to answer elements use the
   # channel-sdk 0.3.13 PendingInteractiveStore (round G4, criterion 30).
-  core: ">=1.87.0 <2.0"
+  # Lower bound = exact @idaria/plugin-api devDependency (ADR 0405 §8); 1.120.0 is
+  # the first version on npm. (Earlier lower bound: 1.87.0.)
+  core: ">=1.120.0 <2.0"
   node: ">=20"
 
 depends_on: []
