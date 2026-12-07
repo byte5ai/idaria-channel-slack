@@ -20,7 +20,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,6 +36,20 @@ function readJson(p) {
 const pkg = readJson(join(pkgRoot, 'package.json'));
 if (!pkg.name || !pkg.version) {
   throw new Error('package.json: name + version required');
+}
+
+// --- SDK version = compat.core floor (ADR 0405) ----------------------------
+const sdkVersion = pkg.devDependencies?.['@idaria/plugin-api'];
+if (!/^\d+\.\d+\.\d+$/.test(sdkVersion ?? '')) {
+  throw new Error(`package.json: devDependencies["@idaria/plugin-api"] must be an exact x.y.z version, got ${JSON.stringify(sdkVersion)}`);
+}
+const coreRange = readFileSync(join(pkgRoot, 'manifest.yaml'), 'utf8').match(/^compat:[ \t]*(?:#[^\r\n]*)?\r?\n(?:[ \t]*(?:#[^\r\n]*)?\r?\n|[ \t]+[^\r\n]*\r?\n)*?[ \t]+core:[ \t]*["']?([^"'\r\n]+)/m)?.[1];
+if (coreRange === undefined) throw new Error('manifest.yaml: compat.core not found (expected a `core:` line inside the top-level `compat:` block)');
+const floor = coreRange.match(/^>=\s*(\d+)\.(\d+)(?:\.(\d+))?(?:\s|$)/);
+if (!floor) throw new Error(`manifest.yaml: compat.core must start with ">=x.y.z", got ${JSON.stringify(coreRange)}`);
+const floorVersion = `${floor[1]}.${floor[2]}.${floor[3] ?? '0'}`;
+if (floorVersion !== sdkVersion) {
+  throw new Error(`SDK drift: the build uses @idaria/plugin-api ${sdkVersion}, but compat.core promises hosts from ${floorVersion}. Make them equal (ADR 0405 §8): raise both to use a newer API.`);
 }
 
 // --- 1) esbuild bundle ---------------------------------------------------
@@ -90,6 +104,10 @@ for (const entry of INCLUDE) {
   if (!existsSync(src)) continue;
   cpSync(src, join(stageDir, entry), { recursive: true });
 }
+
+// --- package.json for the ZIP: runtime fields only (ADR 0405 §7) ------------
+const { devDependencies: _dev, scripts: _scripts, ...runtimePkg } = pkg;
+writeFileSync(join(stageDir, 'package.json'), `${JSON.stringify(runtimePkg, null, 2)}\n`);
 
 // --- 4) zip --------------------------------------------------------------
 const zipPath = join(pkgRoot, 'out', `${safeName}-${pkg.version}.zip`);

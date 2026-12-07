@@ -15,11 +15,7 @@
     "resolveJsonModule": true,
     "declaration": false,
     "sourceMap": false,
-    "baseUrl": ".",
-    "paths": {
-      "@idaria/channel-sdk": ["../middleware/packages/harness-channel-sdk/dist/index.d.ts"],
-      "@idaria/plugin-api": ["../middleware/packages/plugin-api/dist/index.d.ts"]
-    }
+    "baseUrl": "."
   },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist", "out", "assets", "scripts"]

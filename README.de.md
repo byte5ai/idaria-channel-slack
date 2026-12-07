@@ -53,7 +53,7 @@ Ein Channel-Plugin (`kind: channel`). Der idaria-Kernel aktiviert es aus der `ma
 **So sehen Antworten aus.** Wie die Nachricht eines Kollegen: keine Statuszeile, kein Chip, keine Fußzeile, keine Buttons, keine Folgefragen-Liste.
 
 - Ein Agent in der Unterhaltung: keine Namenszeile. Mehrere Agenten: eine schlichte Zeile `Name:`, wo der Sprecher sonst unklar wäre. Die Sprecher-Historie liegt im Speicher; nach einem Neustart wird eine Unterhaltung ab dem zweiten Sprecher wieder als Mehr-Agenten-Unterhaltung erkannt.
-- Was ein befragter Kollege beigetragen hat, steht als Klartext (`Mira: ...`).
+- Der gelieferte Beitrag eines befragten Kollegen wird nicht unter der Antwort wiederholt; nur wenn die Rückfrage scheitert, erscheint die Fehlerzeile (ADR 0379).
 - Meldungen des Systems (zum Beispiel „dieser Agent ist für dich nicht verfügbar") sind eigener Klartext, nie unter dem Namen eines Agenten.
 - Auswahlfragen werden zu einer nummerierten Liste im Text.
 - Die KI-Kennzeichnung ist Teil des Antworttextes und folgt der Häufigkeits-Einstellung des Betreibers.
@@ -105,12 +105,12 @@ Nutze für die Produktion den Events-API-Transport. Socket Mode funktioniert ohn
 ## Aus dem Quellcode bauen
 
 ```bash
-npm install
+npm ci
 npm run build   # tsc, schreibt dist/
-npm test        # node:test über esbuild; braucht das gebaute Channel-SDK eines idaria-Checkouts
+npm test        # node:test über esbuild
 ```
 
-Die Tests bündeln `@idaria/channel-sdk` und `@idaria/plugin-api` aus `../middleware/packages/*/dist` (überschreibbar mit `IDARIA_CHANNEL_SDK_DIST` und `IDARIA_PLUGIN_API_DIST`). `@idaria/plugin-api` stellt der idaria-Host zur Laufzeit bereit (optionale Peer-Dep). Verlinke es aus einem lokalen idaria-Checkout zum Bauen. Aufbau siehe [byte5ai/idaria](https://github.com/byte5ai/idaria).
+`npm ci` ist das ganze Setup: `@idaria/plugin-api` und `@idaria/channel-sdk` kommen von npm, exakt gepinnt in `devDependencies`; ein idaria-Checkout ist nicht nötig. Die Version von `@idaria/plugin-api` ist zugleich die Untergrenze von `compat.core` in `manifest.yaml`; das Packen bricht bei Abweichung ab, beide also zusammen anheben. Zur Laufzeit stellt der idaria-Host die Pakete bereit.
 
 ## Lizenz
 
