@@ -28,7 +28,7 @@ export type SlackRenderOptions = PlainAnswerOptions;
  * Slack message in `mrkdwn`: what a colleague would write.
  *
  * The SDK's plain-text renderer decides the content (name line only where
- * INV-4 wants it, colleagues' contributions as "Mira: ...", a `system` notice
+ * INV-4 wants it, only failure lines of colleagues (ADR 0379), a `system` notice
  * as its own text, cards as numbered text). This function only adds what is
  * content rather than decoration: attachments as plain links. It never adds a
  * status line, chip, footer or follow-up list.
