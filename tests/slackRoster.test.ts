@@ -75,7 +75,9 @@ test('a refused read is unknown with the missing scope named, and is not cached'
 test('not_in_channel and other errors are unknown with their reason', async () => {
   const mk = (code: string) => createSlackRosterProvider({ channel: source(async () => { throw apiError(code); }), log: () => undefined });
   assert.match((await mk('not_in_channel').getRoster('C1'))?.statusDetail ?? '', /not a member/);
-  assert.match((await mk('ratelimited').getRoster('C1'))?.statusDetail ?? '', /ratelimited/);
+  const other = await mk('ratelimited').getRoster('C1');
+  assert.equal(other?.statusCode, 'member_list_failed');
+  assert.doesNotMatch(other?.statusDetail ?? '', /ratelimited|API error/);
 });
 
 test('reads are cached for a short time; fresh bypasses the cache', async () => {

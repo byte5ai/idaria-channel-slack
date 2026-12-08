@@ -23,6 +23,7 @@ import { createAgentBotsEventsRouter, createEventsApiRouter } from './eventsApiT
 import { SlackOutbox } from './outbox.js';
 import { SLACK_CHANNEL_TYPE } from './renderer.js';
 import { SlackChannel, slackBotChannelKey } from './slackChannel.js';
+import { connectionErrorCode, logPlatformError, platformErrorStatus, platformErrorText } from './platformErrorText.js';
 import { createSlackPeopleDirectoryProvider } from './slackPeopleDirectory.js';
 import { createSlackMeetingSource, createSlackReadinessProvider } from './slackReadiness.js';
 import { createSlackRosterProvider, type SlackRosterProvider } from './slackRoster.js';
@@ -177,7 +178,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
     // Readiness (spec 2043 §5.3, kernel #2091): is the app `asChannelKey`
     // names a member here, may it read every message, can it post?
     // Without it the kernel treats no Slack conversation as ready.
-    core.registerReadinessProvider?.(channelId, createSlackReadinessProvider((key) => fleet.readinessFor(key)));
+    core.registerReadinessProvider?.(channelId, createSlackReadinessProvider((key) => fleet.readinessFor(key), (line) => core.log('warn', line)));
     // Capability snapshot (spec 2043 §6.1): what a conversation delivers to
     // the kernel (text, edits, reactions with reactions:read). Without it the
     // kernel reports the text-only baseline.
@@ -187,7 +188,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
   // Proactive sends (Conductor DMs, posts into a conversation) through exactly
   // the app `asChannelKey` names; no key: the installation's own app.
   const registerSendProviders = (): void => {
-    const { targeted, conversation } = createSlackSendProviders((key) => fleet.sendFor(key));
+    const { targeted, conversation } = createSlackSendProviders((key) => fleet.sendFor(key), (line) => core.log('warn', line));
     core.registerTargetedSendProvider?.(channelId, targeted);
     core.registerConversationSendProvider?.(channelId, conversation);
     // Trigger and routine deliveries go out through the app the conversation
@@ -375,9 +376,9 @@ async function initWebhook(channel: SlackChannel, core: CoreApi, state: ReturnTy
     await channel.init();
     patchState(state, { status: 'connected' });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    patchState(state, { status: 'error', lastError: message });
-    core.log('error', 'Slack bot token validation failed', { error: message });
+    const code = connectionErrorCode(err, 'token_check_failed');
+    patchState(state, { status: 'error', lastError: platformErrorText(code, platformErrorStatus(err)) });
+    logPlatformError(code, 'Slack bot token validation failed', err, (line) => core.log('error', line));
   }
 }
 

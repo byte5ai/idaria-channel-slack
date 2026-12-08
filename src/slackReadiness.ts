@@ -7,6 +7,7 @@ import type {
   SessionOutputCapability,
 } from '@idaria/plugin-api';
 
+import { logPlatformError, platformErrorStatus, platformErrorText } from './platformErrorText.js';
 import { SLACK_CHANNEL_TYPE } from './renderer.js';
 import type { AccessPolicy, SlackConversationInfo } from './slackChannel.js';
 
@@ -77,7 +78,8 @@ function notReady(code: string, message: string, extra: Partial<ChannelReadiness
 }
 
 /** Why `conversations.info` failed, as a readiness issue. */
-function infoFailure(err: unknown): ChannelReadinessReport {
+function infoFailure(err: unknown, log?: (line: string) => void): ChannelReadinessReport {
+  logPlatformError('conversation_check_failed', 'conversations.info failed', err, log);
   const code = slackErrorOf(err);
   switch (code) {
     case 'channel_not_found':
@@ -86,7 +88,7 @@ function infoFailure(err: unknown): ChannelReadinessReport {
     case 'missing_scope':
       return notReady('graph_forbidden', 'the app lacks the channels:read / groups:read / im:read / mpim:read bot scope to check the conversation');
     default:
-      return notReady('graph_error', `Slack refused conversations.info${code ? ` (${code})` : ''}`);
+      return notReady('graph_error', platformErrorText('conversation_check_failed', platformErrorStatus(err)));
   }
 }
 
@@ -106,6 +108,7 @@ function infoFailure(err: unknown): ChannelReadinessReport {
  */
 export function createSlackReadinessProvider(
   sourceFor: (asChannelKey: string) => SlackReadinessSource | undefined,
+  log?: (line: string) => void,
 ): ChannelReadinessProvider {
   return {
     channelType: SLACK_CHANNEL_TYPE,
@@ -118,7 +121,7 @@ export function createSlackReadinessProvider(
       try {
         info = await source.conversationInfo(id);
       } catch (err) {
-        return infoFailure(err);
+        return infoFailure(err, log);
       }
       // A DM or group DM it can read at all is one it is in.
       const installed = info.isMember || info.isIm || info.isMpim;
