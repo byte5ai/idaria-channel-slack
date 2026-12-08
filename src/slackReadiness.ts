@@ -79,9 +79,15 @@ function notReady(code: string, message: string, extra: Partial<ChannelReadiness
 
 /** Why `conversations.info` failed, as a readiness issue. */
 function infoFailure(err: unknown, log?: (line: string) => void): ChannelReadinessReport {
-  logPlatformError('conversation_check_failed', 'conversations.info failed', err, log);
-  const code = slackErrorOf(err);
-  switch (code) {
+  const report = infoFailureReport(err);
+  // The line names the issue code the operator sees, so it is found from there.
+  const seen = report.missing[0]?.code ?? 'graph_error';
+  logPlatformError('conversation_check_failed', `conversations.info failed (readiness ${seen})`, err, log);
+  return report;
+}
+
+function infoFailureReport(err: unknown): ChannelReadinessReport {
+  switch (slackErrorOf(err)) {
     case 'channel_not_found':
     case 'not_in_channel':
       return notReady('app_not_installed', 'the app is not a member of this conversation: invite it with /invite @app');

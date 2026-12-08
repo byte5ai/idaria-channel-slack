@@ -9,6 +9,9 @@ import express from 'express';
 
 import { createAdminRouter } from '../src/adminRouter.js';
 import { SlackOutbox } from '../src/outbox.js';
+import { initWebhook } from '../src/plugin.js';
+import type { SlackChannel } from '../src/slackChannel.js';
+import { SocketModeTransport } from '../src/socketModeTransport.js';
 import {
   connectionErrorCode,
   describeErrorForLog,
@@ -111,6 +114,35 @@ test('roster, readiness and people search carry no Slack text, not even its erro
 test('a rejected token is named by this plugin, anything else keeps the fallback code', () => {
   assert.equal(connectionErrorCode(slackError('invalid_auth'), 'connection_failed'), 'token_rejected');
   assert.equal(connectionErrorCode(slackError(UNKNOWN), 'connection_failed'), 'connection_failed');
+});
+
+test('the connection state the admin page shows carries no Slack text, in both modes', async () => {
+  const logs: string[] = [];
+  const channel = {
+    init: async (): Promise<never> => {
+      throw slackError(UNKNOWN);
+    },
+  } as unknown as SlackChannel;
+
+  const webhook = createChannelState();
+  await initWebhook(channel, { log: (_level: string, message: string) => void logs.push(message) } as never, webhook);
+  assert.equal(webhook.lastError, platformErrorText('token_check_failed'));
+  clean(webhook);
+
+  const socket = createChannelState();
+  new SocketModeTransport({
+    appToken: 'xapp-test',
+    channel,
+    state: socket,
+    log: (_level, message) => void logs.push(message),
+  }).start();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(socket.status, 'error');
+  assert.equal(socket.lastError, platformErrorText('connection_failed'));
+  clean(socket);
+
+  assert.match(logs.join('\n'), /token_check_failed .*MARKER/);
+  assert.match(logs.join('\n'), /connection_failed .*MARKER/);
 });
 
 test('a failing reconnect answers the admin page with a fixed sentence', async (t) => {

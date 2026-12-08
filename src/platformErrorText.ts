@@ -80,7 +80,6 @@ export function describeErrorForLog(err: unknown): string {
   const platformCode = (record['data'] as { error?: unknown } | undefined)?.error ?? record['code'];
   if (typeof platformCode === 'string' || typeof platformCode === 'number') fields.push(`platformCode=${oneLine(String(platformCode))}`);
   fields.push(`message=${oneLine(err instanceof Error ? err.message : String(err))}`);
-  if (typeof record['platformDetail'] === 'string') fields.push(`detail=${oneLine(record['platformDetail'])}`);
   return fields.join(' ');
 }
 

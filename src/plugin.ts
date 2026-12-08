@@ -370,7 +370,7 @@ interface SlackAgentAppRuntime extends SlackAgentApp {
 
 /** Validate the bot token + resolve identity for webhook mode, mapping the
  *  outcome onto the connection status. */
-async function initWebhook(channel: SlackChannel, core: CoreApi, state: ReturnType<typeof createChannelState>): Promise<void> {
+export async function initWebhook(channel: SlackChannel, core: CoreApi, state: ReturnType<typeof createChannelState>): Promise<void> {
   try {
     patchState(state, { status: 'connecting', lastError: null });
     await channel.init();
