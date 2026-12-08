@@ -2,6 +2,7 @@ import { LogLevel } from '@slack/logger';
 import { SocketModeClient } from '@slack/socket-mode';
 
 import { makeSlackLogger, type LogSink } from './logger.js';
+import { connectionErrorCode, logPlatformError, platformErrorStatus, platformErrorText } from './platformErrorText.js';
 import type { SlackChannel } from './slackChannel.js';
 import { errMessage } from './slackChannel.js';
 import { routeSlackEvent } from './eventRouter.js';
@@ -80,9 +81,9 @@ export class SocketModeTransport {
 
       await socket.start();
     } catch (err) {
-      const message = errMessage(err);
-      patchState(this.deps.state, { status: 'error', lastError: message });
-      this.deps.log('error', 'failed to start Slack Socket Mode', { error: message });
+      const code = connectionErrorCode(err, 'connection_failed');
+      patchState(this.deps.state, { status: 'error', lastError: platformErrorText(code, platformErrorStatus(err)) });
+      logPlatformError(code, 'failed to start Slack Socket Mode', err, (line) => this.deps.log('error', line));
     }
   }
 

@@ -6,6 +6,7 @@ import type {
 } from '@idaria/channel-sdk';
 
 import { conversationTypeOf } from './conversationEvents.js';
+import { logPlatformError, platformErrorStatus, platformErrorText } from './platformErrorText.js';
 import { SLACK_CHANNEL_TYPE } from './renderer.js';
 import { SLACKBOT_USER_ID } from './slackProfiles.js';
 
@@ -83,30 +84,40 @@ function apiErrorCode(err: unknown): string | undefined {
   return typeof data?.error === 'string' ? data.error : undefined;
 }
 
-function unknownRoster(channelId: string, readAt: string, detail: string): ConversationRoster {
+function unknownRoster(channelId: string, readAt: string, why: RosterFailure): ConversationRoster {
   return {
     conversationType: conversationTypeOf(channelId),
     participants: [],
     partial: true,
     status: 'unknown',
     readAt,
-    statusDetail: detail,
+    statusCode: why.code,
+    statusDetail: why.detail,
   };
 }
 
-/** Why a read failed, in words an operator can act on. */
-function failureDetail(channelId: string, code: string | undefined): string {
-  switch (code) {
+/** A failed read: this plugin's code and sentence, never Slack's words (ADR-0406). */
+interface RosterFailure {
+  readonly code: string;
+  readonly detail: string;
+}
+
+/** Why a read failed, in words an operator can act on. Slack's error code only selects the sentence. */
+function failureOf(channelId: string, err: unknown): RosterFailure {
+  switch (apiErrorCode(err)) {
     case 'missing_scope': {
       const scope = SCOPE_BY_PREFIX[channelId.charAt(0)] ?? 'channels:read';
-      return `the Slack app lacks the ${scope} bot scope (conversations.members); mpim:read covers group DMs`;
+      return {
+        code: 'missing_scope',
+        detail: `the Slack app lacks the ${scope} bot scope (conversations.members); mpim:read covers group DMs`,
+      };
     }
     case 'not_in_channel':
-      return 'the bot is not a member of this channel, so Slack hides its members';
+      return { code: 'not_in_channel', detail: 'the bot is not a member of this channel, so Slack hides its members' };
     case 'channel_not_found':
-      return 'Slack does not know this conversation (or the bot cannot see it)';
+      return { code: 'channel_unknown', detail: 'Slack does not know this conversation (or the bot cannot see it)' };
     default:
-      return `Slack refused the member list${code ? ` (${code})` : ''}`;
+      return { code: 'member_list_failed', detail: platformErrorText('member_list_failed', platformErrorStatus(err)) };
   }
 }
 
@@ -119,7 +130,7 @@ function failureDetail(channelId: string, code: string | undefined): string {
  *  - `complete`: Slack listed every member;
  *  - `partial`: the list stopped at {@link ROSTER_MAX_MEMBERS};
  *  - `unknown`: Slack refused (missing scope, bot not in the channel, ...), with
- *    the reason in `statusDetail`.
+ *    the reason in `statusCode` / `statusDetail`.
  *
  * The member list holds ids only; `isBot` comes from `users.info` (cached):
  * this app, Slackbot and every other app or bot user (Jira, Giphy, another
@@ -180,15 +191,20 @@ export function createSlackRosterProvider(deps: SlackRosterDeps): SlackRosterPro
           partial: truncated,
           status: truncated ? 'partial' : 'complete',
           readAt,
-          ...(truncated ? { statusDetail: `only the first ${String(ROSTER_MAX_MEMBERS)} members were read` } : {}),
+          ...(truncated
+            ? {
+                statusCode: 'member_list_truncated',
+                statusDetail: `only the first ${String(ROSTER_MAX_MEMBERS)} members were read`,
+              }
+            : {}),
         };
         if (startedAt === generation) remember(channelId, roster);
         return roster;
       } catch (err) {
-        const detail = failureDetail(channelId, apiErrorCode(err));
-        deps.log(`Slack roster for ${channelId} unavailable: ${detail}`);
+        const why = failureOf(channelId, err);
+        logPlatformError('member_list_failed', `roster of ${channelId} unavailable (${why.code})`, err, deps.log);
         // Not cached: a missing scope fixed by the operator must take effect at once.
-        return unknownRoster(channelId, readAt, detail);
+        return unknownRoster(channelId, readAt, why);
       }
     },
   };

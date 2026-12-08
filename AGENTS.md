@@ -7,6 +7,7 @@ Notes for coding agents working in this repository.
 - **No version bumps in PRs.** Leave `version` in `package.json` and `manifest.yaml` alone and add your change under `## Unreleased` in `CHANGELOG.md`. The coordinator picks the version and releases.
 - Everything the plugin says to Slack goes through the one emitter (`SlackOutbox`, see `src/outbox.ts`); `tests/outbox.test.ts` counts the code paths.
 - Proactive sends and reactions go out as exactly the app `asChannelKey` names (`slack-bot:<member id, lowercase>`); an unknown key is `unreachable`, never another app. Providers return unreachability, they never throw.
+- Failure texts that leave the plugin (outcomes, roster, readiness, directory, admin state) are fixed sentences from `src/platformErrorText.ts`; Slack's own error goes to the log only (idaria ADR 0406).
 
 ## Decisions
 

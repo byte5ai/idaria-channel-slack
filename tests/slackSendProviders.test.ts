@@ -235,14 +235,17 @@ test('react: already_reacted is the goal reached', async () => {
   assert.deepEqual(await providers.conversation.react?.('C1', '1.1', 'acknowledge', { asChannelKey: OWN_KEY }), { outcome: 'reacted' });
 });
 
-test('react: Slack errors are returned with Slack\'s message, never thrown', async () => {
+test('react: Slack errors are returned with a fixed sentence, never thrown', async () => {
   const codeFor = async (error: string): Promise<{ code: string; message: string } | undefined> => {
     const reactions = new RecordingReactor(error);
     const providers = createSlackSendProviders(() => ({ outbox: new SlackOutbox(new RecordingSink()), users: { userIdByEmail: async () => undefined }, reactions }));
     const out = await providers.conversation.react!('C1', '1.1', 'acknowledge', { asChannelKey: OWN_KEY });
     return out.outcome === 'unreachable' ? { code: out.code, message: out.message } : undefined;
   };
-  assert.deepEqual(await codeFor('message_not_found'), { code: 'channel_error', message: 'An API error occurred: message_not_found' });
+  assert.deepEqual(await codeFor('message_not_found'), {
+    code: 'channel_error',
+    message: 'Slack did not accept the reaction. (code reaction_failed)',
+  });
   assert.equal((await codeFor('ratelimited'))?.code, 'channel_error');
   assert.equal((await codeFor('too_many_reactions'))?.code, 'channel_error');
   for (const refused of ['missing_scope', 'channel_not_found', 'is_archived', 'no_permission', 'thread_locked', 'not_reactable']) {
@@ -255,7 +258,7 @@ test('react: Slack errors are returned with Slack\'s message, never thrown', asy
     reactions: { addReaction: async () => { throw new Error('socket hang up'); } },
   }));
   assert.deepEqual(await providers.conversation.react!('C1', '1.1', 'acknowledge', { asChannelKey: OWN_KEY }), {
-    outcome: 'unreachable', code: 'channel_error', message: 'socket hang up',
+    outcome: 'unreachable', code: 'channel_error', message: 'Slack did not accept the reaction. (code reaction_failed)',
   });
 });
 

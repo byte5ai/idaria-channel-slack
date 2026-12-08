@@ -5,6 +5,8 @@ import {
   PeopleDirectoryProvider,
 } from '@idaria/channel-sdk';
 
+import { logPlatformError, platformErrorStatus, platformErrorText } from './platformErrorText.js';
+
 /** The slice of a Slack `users.list` member this directory needs. */
 export interface SlackDirectoryUser {
   readonly id: string;
@@ -46,12 +48,15 @@ export function createSlackPeopleDirectoryProvider(opts: {
         return { outcome: 'resolved', people: result.users.map(toEntry), partial: result.truncated };
       } catch (err) {
         const code = slackErrorCode(err);
-        const message = err instanceof Error ? err.message : String(err);
-        if (code === 'missing_scope' || code === 'not_authed' || code === 'invalid_auth' || code === 'account_inactive') {
-          opts.log(`slack people directory unavailable (${code}) — add the users:read (and users:read.email) bot scopes to resolve people by name`);
-          return { outcome: 'unavailable', code: 'not_configured', message };
-        }
-        return { outcome: 'unavailable', code: 'source_error', message };
+        const notConfigured =
+          code === 'missing_scope' || code === 'not_authed' || code === 'invalid_auth' || code === 'account_inactive';
+        const reason = notConfigured ? 'directory_missing_scope' : 'directory_failed';
+        logPlatformError(reason, 'people search unavailable', err, opts.log);
+        return {
+          outcome: 'unavailable',
+          code: notConfigured ? 'not_configured' : 'source_error',
+          message: platformErrorText(reason, platformErrorStatus(err)),
+        };
       }
     },
   };

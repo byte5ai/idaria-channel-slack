@@ -1,5 +1,6 @@
 import express, { type Router } from 'express';
 
+import { logPlatformError, platformErrorText } from './platformErrorText.js';
 import type { ChannelState } from './state.js';
 
 export interface AdminRouterDeps {
@@ -64,7 +65,8 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
       await deps.onReconnect();
       res.json({ ok: true });
     } catch (err) {
-      res.status(500).json({ ok: false, error: (err as Error).message });
+      logPlatformError('reconnect_failed', 'operator reconnect failed', err);
+      res.status(500).json({ ok: false, error: platformErrorText('reconnect_failed') });
     }
   });
 

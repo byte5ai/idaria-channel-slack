@@ -10,6 +10,7 @@ import type {
 } from '@idaria/channel-sdk';
 
 import { SYSTEM_SPEAKER, type SlackOutbox } from './outbox.js';
+import { logPlatformError, platformErrorStatus, platformErrorText, type PlatformErrorCode } from './platformErrorText.js';
 import { SLACK_CHANNEL_TYPE } from './renderer.js';
 
 /** The channel user kind this plugin gives Slack members (`IncomingTurn.userRef.kind`). */
@@ -76,6 +77,8 @@ export interface SlackSendProviders {
 
 type Unreachable = Extract<TargetedDeliveryOutcome, { outcome: 'unreachable' }>;
 
+type LogLine = (line: string) => void;
+
 function unreachable(code: Unreachable['code'], message: string): Unreachable {
   return { outcome: 'unreachable', code, message };
 }
@@ -86,14 +89,30 @@ function slackErrorCode(err: unknown): string | undefined {
   return typeof data?.error === 'string' ? data.error : undefined;
 }
 
-function failure(err: unknown): Unreachable {
+/** Slack API errors that mean "this app may not post there", each with its own sentence. */
+const NOT_PERMITTED: Readonly<Record<string, PlatformErrorCode>> = Object.freeze({
+  not_in_channel: 'not_in_channel',
+  channel_not_found: 'channel_unknown',
+  is_archived: 'channel_archived',
+  missing_scope: 'missing_scope',
+});
+
+/**
+ * A caught Slack failure as an outcome: the contract code, the fixed sentence
+ * of `reason`, and the original in the log under the same reason (ADR-0406).
+ */
+function failed(code: Unreachable['code'], reason: PlatformErrorCode, err: unknown, log?: LogLine): Unreachable {
+  logPlatformError(reason, 'send or reaction failed', err, log);
+  return unreachable(code, platformErrorText(reason, platformErrorStatus(err)));
+}
+
+/** The outcome of a failed call; `fallback` names a failure Slack gave no known class for. */
+function failure(err: unknown, fallback: PlatformErrorCode, log?: LogLine): Unreachable {
   const code = slackErrorCode(err);
-  const message = err instanceof Error ? err.message : String(err);
-  if (code === 'user_not_found' || code === 'users_not_found') return unreachable('user_not_found', message);
-  if (code === 'not_in_channel' || code === 'channel_not_found' || code === 'is_archived' || code === 'missing_scope') {
-    return unreachable('not_permitted', message);
-  }
-  return unreachable('channel_error', message);
+  if (code === 'user_not_found' || code === 'users_not_found') return failed('user_not_found', 'user_unknown', err, log);
+  const refused = code !== undefined && Object.hasOwn(NOT_PERMITTED, code) ? NOT_PERMITTED[code] : undefined;
+  if (refused) return failed('not_permitted', refused, err, log);
+  return failed('channel_error', fallback, err, log);
 }
 
 /** Slack errors of `reactions.add` that mean "this app may not react there" (docs.slack.dev/reference/methods/reactions.add). */
@@ -102,15 +121,15 @@ const REACTION_NOT_PERMITTED = new Set(['no_permission', 'thread_locked', 'not_r
 /**
  * The outcome of a failed `reactions.add`: `already_reacted` is the goal
  * reached (the app's thumbs-up is there), everything else is unreachable
- * with Slack's own message.
+ * with a fixed sentence.
  */
-function reactionFailure(err: unknown): ConversationReactionOutcome {
+function reactionFailure(err: unknown, log?: LogLine): ConversationReactionOutcome {
   const code = slackErrorCode(err);
   if (code === 'already_reacted') return { outcome: 'reacted' };
   if (code !== undefined && REACTION_NOT_PERMITTED.has(code)) {
-    return unreachable('not_permitted', err instanceof Error ? err.message : String(err));
+    return failed('not_permitted', 'reaction_forbidden', err, log);
   }
-  return failure(err);
+  return failure(err, 'reaction_failed', log);
 }
 
 /** The text of a proactive message: mentions as Slack member mentions, attachments as plain links. */
@@ -136,6 +155,7 @@ function refusedStructure(message: TargetedMessage): Unreachable | undefined {
 async function memberFor(
   target: { principalId: string; userRef?: { kind: string; id: string } },
   users: SlackUserLookup,
+  log?: LogLine,
 ): Promise<string | Unreachable> {
   if (target.userRef) {
     return target.userRef.kind === SLACK_USER_KIND
@@ -151,7 +171,7 @@ async function memberFor(
     const id = await users.userIdByEmail(byEmail[1]);
     return id ?? unreachable('user_not_found', `no Slack member with e-mail ${byEmail[1]}`);
   } catch (err) {
-    return failure(err);
+    return failure(err, 'user_lookup_failed', log);
   }
 }
 
@@ -163,7 +183,7 @@ async function memberFor(
  * made, with no name line. Unreachability is RETURNED, never thrown, as the
  * provider contracts require.
  */
-export function createSlackSendProviders(lookup: SlackBotLookup): SlackSendProviders {
+export function createSlackSendProviders(lookup: SlackBotLookup, log?: LogLine): SlackSendProviders {
   const botFor = (asChannelKey: string | undefined): SlackSendBot | Unreachable =>
     lookup(asChannelKey === undefined ? undefined : asChannelKey.trim().toLowerCase()) ??
     unreachable('not_permitted', `no Slack app '${String(asChannelKey)}' runs in this installation; nothing was posted`);
@@ -182,7 +202,7 @@ export function createSlackSendProviders(lookup: SlackBotLookup): SlackSendProvi
       // The Slack `ts`: what a typed reply to this message points at (the kernel's open question).
       return { outcome: 'delivered', ...(messageId ? { messageId } : {}) };
     } catch (err) {
-      return failure(err);
+      return failure(err, 'send_failed', log);
     }
   };
 
@@ -192,7 +212,7 @@ export function createSlackSendProviders(lookup: SlackBotLookup): SlackSendProvi
     async sendToUser(target, message, sendOpts) {
       const bot = botFor(sendOpts?.asChannelKey);
       if (!isBot(bot)) return bot;
-      const member = await memberFor(target, bot.users);
+      const member = await memberFor(target, bot.users, log);
       // A DM is `chat.postMessage` to the member id: Slack opens the app's conversation with them.
       return typeof member === 'string' ? post(bot, member, message) : member;
     },
@@ -223,7 +243,7 @@ export function createSlackSendProviders(lookup: SlackBotLookup): SlackSendProvi
       await bot.reactions.addReaction(conversationId.trim(), messageId.trim(), name);
       return { outcome: 'reacted' };
     } catch (err) {
-      return reactionFailure(err);
+      return reactionFailure(err, log);
     }
   };
 
