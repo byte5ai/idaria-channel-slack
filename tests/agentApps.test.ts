@@ -264,17 +264,18 @@ describe('agent app webhooks', () => {
     }
   }
 
-  test('each app is verified with its own signing secret; an unknown app is 404', async () => {
+  test('each app is verified with its own signing secret; an unknown app is refused like a bad signature', async () => {
     const state = createChannelState();
     const ingested: unknown[] = [];
     const channel = { ingest: async (e: unknown) => void ingested.push(e), ingestCommand: async () => undefined };
     const router = createAgentBotsEventsRouter((member) =>
       member === 'umira01' ? { signingSecret: MIRA_SECRET, channel: channel as never, log: () => undefined, state } : undefined,
+      () => undefined,
     );
     const challenge = { type: 'url_verification', challenge: 'c' };
     assert.equal(await post(router, '/umira01/events', challenge, MIRA_SECRET), 200);
     assert.equal(await post(router, '/umira01/events', challenge, 'b'.repeat(32)), 401);
-    assert.equal(await post(router, '/uother/events', challenge, MIRA_SECRET), 404);
+    assert.equal(await post(router, '/uother/events', challenge, MIRA_SECRET), 401);
     assert.equal(await post(router, '/UMIRA01/events', challenge, MIRA_SECRET), 200, 'the member id as Slack shows it');
   });
 });

@@ -48,8 +48,40 @@ interface RawBodyRequest extends Request {
   rawBody?: unknown;
 }
 
-/** Resolves the app a request is for; `undefined` = no app answers there (404). */
+/** Resolves the app a request is for; `undefined` = no app answers there. */
 type DepsResolver = (req: Request) => EventsApiRouterDeps | undefined;
+
+/** Why a request was refused. Logged, never answered. */
+export type RefusalReason = 'unknown_app' | 'no_secret' | 'missing' | 'stale' | 'bad';
+
+/** Records one refused request. */
+export type RefusalLog = (reason: RefusalReason, path: string) => void;
+
+/** At most one warn line per reason in this interval; the rest go to debug. */
+const REFUSAL_WARN_INTERVAL_MS = 60_000;
+/** Longest request path a refusal log line carries. */
+const LOGGED_PATH_MAX = 200;
+
+/**
+ * The log of refused requests: the reason and the path without query string,
+ * cut to {@link LOGGED_PATH_MAX} characters. Per reason at most one `warn` line
+ * per minute, carrying how many were moved to `debug` since the last one.
+ */
+export function createRefusalLog(log: LogSink, now: () => number = Date.now): RefusalLog {
+  const lastWarn = new Map<RefusalReason, { at: number; suppressed: number }>();
+  return (reason, path) => {
+    const shownPath = path.slice(0, LOGGED_PATH_MAX);
+    const at = now();
+    const previous = lastWarn.get(reason);
+    if (previous && at - previous.at < REFUSAL_WARN_INTERVAL_MS) {
+      lastWarn.set(reason, { at: previous.at, suppressed: previous.suppressed + 1 });
+      log('debug', 'Slack request refused', { reason, path: shownPath });
+      return;
+    }
+    lastWarn.set(reason, { at, suppressed: 0 });
+    log('warn', 'Slack request refused', { reason, path: shownPath, suppressedSinceLastWarning: previous?.suppressed ?? 0 });
+  };
+}
 
 /**
  * Events API transport — the production-recommended path. Slack POSTs signed
@@ -62,13 +94,16 @@ type DepsResolver = (req: Request) => EventsApiRouterDeps | undefined;
  * turns far exceed 3s, so we never block the response on them).
  *
  * `resolve` returns `undefined` while no app listens (Socket Mode): the routes
- * stay registered and answer 404.
+ * stay registered and refuse every request like a failed signature.
  */
-export function createEventsApiRouters(resolve: () => EventsApiRouterDeps | undefined): { events: Router; commands: Router } {
+export function createEventsApiRouters(
+  resolve: () => EventsApiRouterDeps | undefined,
+  refusals: RefusalLog,
+): { events: Router; commands: Router } {
   const events = express.Router();
-  events.post('/', (req, res) => handleEvent(req, res, resolve()));
+  events.post('/', (req, res) => handleEvent(req, res, resolve(), refusals));
   const commands = express.Router();
-  commands.post('/', (req, res) => handleCommand(req, res, resolve()));
+  commands.post('/', (req, res) => handleCommand(req, res, resolve(), refusals));
   return { events, commands };
 }
 
@@ -76,9 +111,13 @@ export function createEventsApiRouters(resolve: () => EventsApiRouterDeps | unde
  * Spec 2042 §5.3 — the Events API endpoints of agents' own Slack apps, one
  * router for all: `POST /<botUserId>/events` and `/<botUserId>/commands`
  * (registered at {@link SLACK_AGENT_BOTS_PREFIX}), each verified with that
- * app's OWN signing secret. An app that is not running answers 404.
+ * app's OWN signing secret. A request for an app that is not running is
+ * refused like a failed signature.
  */
-export function createAgentBotsEventsRouter(lookup: (botUserId: string) => EventsApiRouterDeps | undefined): Router {
+export function createAgentBotsEventsRouter(
+  lookup: (botUserId: string) => EventsApiRouterDeps | undefined,
+  refusals: RefusalLog,
+): Router {
   const resolve: DepsResolver = (req) => {
     const raw = req.params['botUserId'];
     // Slack shows member ids in capitals (U0ABC123); the key is lowercase.
@@ -86,8 +125,8 @@ export function createAgentBotsEventsRouter(lookup: (botUserId: string) => Event
     return /^[a-z0-9]{6,30}$/.test(member) ? lookup(member) : undefined;
   };
   const router = express.Router();
-  router.post('/:botUserId/events', (req, res) => handleEvent(req, res, resolve(req)));
-  router.post('/:botUserId/commands', (req, res) => handleCommand(req, res, resolve(req)));
+  router.post('/:botUserId/events', (req, res) => handleEvent(req, res, resolve(req), refusals));
+  router.post('/:botUserId/commands', (req, res) => handleCommand(req, res, resolve(req), refusals));
   return router;
 }
 
@@ -96,6 +135,8 @@ export interface WebhookRouteTargets {
   own: () => EventsApiRouterDeps | undefined;
   /** An agent's own app by member id (lowercase); `undefined` = none running. */
   agentApp: (member: string) => EventsApiRouterDeps | undefined;
+  /** Where refused requests are logged (throttled, see {@link createRefusalLog}). */
+  log: LogSink;
 }
 
 /**
@@ -103,33 +144,38 @@ export interface WebhookRouteTargets {
  * and return their disposers. Registered in BOTH transports: an operator may
  * have granted the declared public paths, and the kernel refuses to activate a
  * plugin whose granted path has no router behind it. In Socket Mode the
- * routers answer 404.
+ * routers refuse every request.
  */
 export function registerWebhookRoutes(routes: RoutesAccessor, targets: WebhookRouteTargets): Array<() => void> {
-  const { events, commands } = createEventsApiRouters(targets.own);
+  const refusals = createRefusalLog(targets.log);
+  const { events, commands } = createEventsApiRouters(targets.own, refusals);
   return [
     routes.register(SLACK_EVENTS_PREFIX, events, SLACK_WEBHOOK_ROUTE_OPTIONS),
     routes.register(SLACK_COMMANDS_PREFIX, commands, SLACK_WEBHOOK_ROUTE_OPTIONS),
-    routes.register(SLACK_AGENT_BOTS_PREFIX, createAgentBotsEventsRouter(targets.agentApp), SLACK_WEBHOOK_ROUTE_OPTIONS),
+    routes.register(SLACK_AGENT_BOTS_PREFIX, createAgentBotsEventsRouter(targets.agentApp, refusals), SLACK_WEBHOOK_ROUTE_OPTIONS),
   ];
 }
 
-/** Verify, then hand back the verified bytes as text; answers the request itself
- *  and returns `undefined` when there is no app or the signature fails. */
-function verifiedBody(req: RawBodyRequest, res: Response, deps: EventsApiRouterDeps | undefined): string | undefined {
-  if (!deps) {
-    res.status(404).json({ ok: false, error: 'unknown_app' });
-    return undefined;
-  }
-  const verdict = verifySignature(req, deps.signingSecret);
+/**
+ * Verify, then hand back the verified bytes as text. Otherwise answer the one
+ * neutral 401 and return `undefined`: an unknown app, a missing secret and a
+ * bad signature look the same from outside, the reason goes to the log only.
+ */
+function verifiedBody(
+  req: RawBodyRequest,
+  res: Response,
+  deps: EventsApiRouterDeps | undefined,
+  refusals: RefusalLog,
+): string | undefined {
+  const verdict: SignatureVerdict = deps ? verifySignature(req, deps.signingSecret) : { ok: false, reason: 'unknown_app' };
   if (verdict.ok) return verdict.raw.toString('utf8');
-  deps.log('warn', 'Slack request refused: signature not verified', { reason: verdict.reason, path: req.originalUrl });
+  refusals(verdict.reason, `${req.baseUrl}${req.path}`);
   res.status(401).json(NOT_VERIFIED);
   return undefined;
 }
 
-function handleCommand(req: RawBodyRequest, res: Response, deps: EventsApiRouterDeps | undefined): void {
-  const text = verifiedBody(req, res, deps);
+function handleCommand(req: RawBodyRequest, res: Response, deps: EventsApiRouterDeps | undefined, refusals: RefusalLog): void {
+  const text = verifiedBody(req, res, deps, refusals);
   if (text === undefined || !deps) return;
   const payload = Object.fromEntries(new URLSearchParams(text)) as unknown as SlackSlashCommandPayload;
   // Empty 200 within Slack's 3s budget (the user sees nothing); the answer
@@ -141,8 +187,8 @@ function handleCommand(req: RawBodyRequest, res: Response, deps: EventsApiRouter
   });
 }
 
-function handleEvent(req: RawBodyRequest, res: Response, deps: EventsApiRouterDeps | undefined): void {
-  const text = verifiedBody(req, res, deps);
+function handleEvent(req: RawBodyRequest, res: Response, deps: EventsApiRouterDeps | undefined, refusals: RefusalLog): void {
+  const text = verifiedBody(req, res, deps, refusals);
   if (text === undefined || !deps) return;
   const body = parseEnvelope(text);
   if (!body) {
@@ -187,7 +233,7 @@ function parseEnvelope(text: string): EventEnvelope | undefined {
   }
 }
 
-type SignatureVerdict = { ok: true; raw: Buffer } | { ok: false; reason: 'no_secret' | 'missing' | 'stale' | 'bad' };
+type SignatureVerdict = { ok: true; raw: Buffer } | { ok: false; reason: RefusalReason };
 
 /**
  * Verify Slack's request signature: `v0=HMAC_SHA256(signingSecret, "v0:<ts>:<rawBody>")`

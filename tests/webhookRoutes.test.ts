@@ -11,6 +11,7 @@ import {
   SLACK_AGENT_BOTS_PREFIX,
   SLACK_COMMANDS_PREFIX,
   SLACK_EVENTS_PREFIX,
+  createRefusalLog,
   registerWebhookRoutes,
   type EventsApiRouterDeps,
   type WebhookRouteTargets,
@@ -68,7 +69,7 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 describe('registration', () => {
   test('three custom-auth raw-body routes, exactly the declared public paths', () => {
     const kernel = kernelRoutes();
-    registerWebhookRoutes(kernel.routes, { own: () => undefined, agentApp: () => undefined });
+    registerWebhookRoutes(kernel.routes, { own: () => undefined, agentApp: () => undefined, log: () => undefined });
     assert.deepEqual(
       kernel.registrations.map((r) => [r.prefix, r.options.auth, r.options.body]),
       [
@@ -82,14 +83,14 @@ describe('registration', () => {
 
   test('without the manifest declaration the kernel refuses the registration', () => {
     const kernel = kernelRoutes([]);
-    assert.throws(() => registerWebhookRoutes(kernel.routes, { own: () => undefined, agentApp: () => undefined }), /public_paths/);
+    assert.throws(() => registerWebhookRoutes(kernel.routes, { own: () => undefined, agentApp: () => undefined, log: () => undefined }), /public_paths/);
   });
 });
 
 describe('Events API through the kernel route stack', () => {
   test('url_verification is answered with the challenge', async () => {
     const { channel } = fakeChannel();
-    const h = await harness({ own: () => deps(channel), agentApp: () => undefined });
+    const h = await harness({ own: () => deps(channel), agentApp: () => undefined, log: () => undefined });
     try {
       // Spacing Slack's JSON could have: the signature covers these bytes, not a re-serialisation.
       const body = '{"token": "x", "challenge": "test-challenge", "type": "url_verification"}';
@@ -103,7 +104,7 @@ describe('Events API through the kernel route stack', () => {
 
   test('a signed event is acknowledged and ingested', async () => {
     const { channel, events } = fakeChannel();
-    const h = await harness({ own: () => deps(channel), agentApp: () => undefined });
+    const h = await harness({ own: () => deps(channel), agentApp: () => undefined, log: () => undefined });
     try {
       const body = JSON.stringify({ type: 'event_callback', team_id: 'T1', event: { type: 'message', channel: 'C1', user: 'U1', text: 'hallo', ts: '1.1' } });
       const res = await h.post(SLACK_EVENTS_PREFIX, body, { ...JSON_TYPE, ...signed(body) });
@@ -117,7 +118,7 @@ describe('Events API through the kernel route stack', () => {
 
   test('a signed slash command is acknowledged empty and ingested with its fields', async () => {
     const { channel, commands } = fakeChannel();
-    const h = await harness({ own: () => deps(channel), agentApp: () => undefined });
+    const h = await harness({ own: () => deps(channel), agentApp: () => undefined, log: () => undefined });
     try {
       const body = new URLSearchParams({ command: '/agent', text: 'Mira', user_id: 'U1', channel_id: 'C1', response_url: 'https://hooks.slack.com/x' }).toString();
       const res = await h.post(SLACK_COMMANDS_PREFIX, body, { ...FORM_TYPE, ...signed(body) });
@@ -135,7 +136,7 @@ describe('Events API through the kernel route stack', () => {
 
   test('a wrong signature is 401 and nothing is ingested', async () => {
     const { channel, events, commands } = fakeChannel();
-    const h = await harness({ own: () => deps(channel), agentApp: () => undefined });
+    const h = await harness({ own: () => deps(channel), agentApp: () => undefined, log: () => undefined });
     try {
       const event = JSON.stringify({ type: 'event_callback', event: { type: 'message', channel: 'C1', ts: '1.1' } });
       const ev = await h.post(SLACK_EVENTS_PREFIX, event, { ...JSON_TYPE, ...signed(event, 'another-secret') });
@@ -159,7 +160,7 @@ describe('Events API through the kernel route stack', () => {
 
   test('an expired timestamp is 401, also with a correct signature', async () => {
     const { channel, events } = fakeChannel();
-    const h = await harness({ own: () => deps(channel), agentApp: () => undefined });
+    const h = await harness({ own: () => deps(channel), agentApp: () => undefined, log: () => undefined });
     try {
       const body = '{"type":"url_verification","challenge":"c"}';
       const old = String(Math.floor(Date.now() / 1000) - 301);
@@ -175,7 +176,7 @@ describe('Events API through the kernel route stack', () => {
 
   test('a malformed timestamp or a signature of the wrong shape is 401, never a skipped window or a 500', async () => {
     const { channel, events } = fakeChannel();
-    const h = await harness({ own: () => deps(channel), agentApp: () => undefined });
+    const h = await harness({ own: () => deps(channel), agentApp: () => undefined, log: () => undefined });
     try {
       const body = '{"type":"url_verification","challenge":"c"}';
       for (const ts of ['abc', '1e3', '-5', ' 123', '1234567890123']) {
@@ -195,7 +196,7 @@ describe('Events API through the kernel route stack', () => {
   test('url_verification through the stack marks the URL as verified', async () => {
     const { channel } = fakeChannel();
     const own = deps(channel);
-    const h = await harness({ own: () => own, agentApp: () => undefined });
+    const h = await harness({ own: () => own, agentApp: () => undefined, log: () => undefined });
     try {
       const body = '{"type":"url_verification","challenge":"c"}';
       assert.notEqual(own.state.urlVerified, true);
@@ -208,7 +209,7 @@ describe('Events API through the kernel route stack', () => {
 
   test('slash command form fields are decoded like Slack encodes them; a repeated key is one string', async () => {
     const { channel, commands } = fakeChannel();
-    const h = await harness({ own: () => deps(channel), agentApp: () => undefined });
+    const h = await harness({ own: () => deps(channel), agentApp: () => undefined, log: () => undefined });
     try {
       const body = 'command=%2Fagent&text=sprich+mit+J%C3%BCrgen&text=Mira&user_id=U1&channel_id=C1';
       assert.equal((await h.post(SLACK_COMMANDS_PREFIX, body, { ...FORM_TYPE, ...signed(body) })).status, 200);
@@ -220,7 +221,7 @@ describe('Events API through the kernel route stack', () => {
     assert.equal(commands[0]?.text, 'Mira');
     const first = await (async () => {
       const { channel: c2, commands: cmds } = fakeChannel();
-      const h2 = await harness({ own: () => deps(c2), agentApp: () => undefined });
+      const h2 = await harness({ own: () => deps(c2), agentApp: () => undefined, log: () => undefined });
       try {
         const body = 'command=%2Fagent&text=sprich+mit+J%C3%BCrgen&user_id=U1&channel_id=C1';
         await h2.post(SLACK_COMMANDS_PREFIX, body, { ...FORM_TYPE, ...signed(body) });
@@ -235,7 +236,7 @@ describe('Events API through the kernel route stack', () => {
 
   test('an app without a signing secret verifies nothing', async () => {
     const { channel } = fakeChannel();
-    const h = await harness({ own: () => deps(channel, ''), agentApp: () => deps(channel, '') });
+    const h = await harness({ own: () => deps(channel, ''), agentApp: () => deps(channel, ''), log: () => undefined });
     try {
       const body = '{"type":"url_verification","challenge":"c"}';
       assert.equal((await h.post(SLACK_EVENTS_PREFIX, body, { ...JSON_TYPE, ...signed(body, '') })).status, 401);
@@ -247,7 +248,7 @@ describe('Events API through the kernel route stack', () => {
 
   test('a verified body that is not a JSON object is 400', async () => {
     const { channel } = fakeChannel();
-    const h = await harness({ own: () => deps(channel), agentApp: () => undefined });
+    const h = await harness({ own: () => deps(channel), agentApp: () => undefined, log: () => undefined });
     try {
       for (const body of ['not json', '[1,2]', 'null']) {
         assert.equal((await h.post(SLACK_EVENTS_PREFIX, body, { ...JSON_TYPE, ...signed(body) })).status, 400, body);
@@ -257,16 +258,18 @@ describe('Events API through the kernel route stack', () => {
     }
   });
 
-  test("an agent's app verifies with its own secret; an unknown app is 404", async () => {
+  test("an agent's app verifies with its own secret; an unknown app gets the same 401", async () => {
     const { channel, commands } = fakeChannel();
-    const h = await harness({ own: () => undefined, agentApp: (m) => (m === 'uagent01' ? deps(channel, AGENT_SECRET) : undefined) });
+    const h = await harness({ own: () => undefined, agentApp: (m) => (m === 'uagent01' ? deps(channel, AGENT_SECRET) : undefined), log: () => undefined });
     try {
       const body = '{"type":"url_verification","challenge":"agent"}';
       const ok = await h.post(`${SLACK_AGENT_BOTS_PREFIX}/UAGENT01/events`, body, { ...JSON_TYPE, ...signed(body, AGENT_SECRET) });
       assert.equal(ok.status, 200);
       assert.deepEqual(JSON.parse(ok.text), { challenge: 'agent' });
       assert.equal((await h.post(`${SLACK_AGENT_BOTS_PREFIX}/uagent01/events`, body, { ...JSON_TYPE, ...signed(body) })).status, 401);
-      assert.equal((await h.post(`${SLACK_AGENT_BOTS_PREFIX}/uother01/events`, body, { ...JSON_TYPE, ...signed(body, AGENT_SECRET) })).status, 404);
+      const unknown = await h.post(`${SLACK_AGENT_BOTS_PREFIX}/uother01/events`, body, { ...JSON_TYPE, ...signed(body, AGENT_SECRET) });
+      assert.equal(unknown.status, 401);
+      assert.deepEqual(JSON.parse(unknown.text), { ok: false, error: 'request_not_verified' });
       const command = 'command=%2Fagent&text=&user_id=U1&channel_id=C1';
       assert.equal((await h.post(`${SLACK_AGENT_BOTS_PREFIX}/uagent01/commands`, command, { ...FORM_TYPE, ...signed(command, AGENT_SECRET) })).status, 200);
     } finally {
@@ -276,12 +279,14 @@ describe('Events API through the kernel route stack', () => {
     assert.equal(commands.length, 1);
   });
 
-  test('Socket Mode: the routes exist and answer 404', async () => {
-    const h = await harness({ own: () => undefined, agentApp: () => undefined });
+  test('Socket Mode: the routes exist and refuse with the same 401', async () => {
+    const h = await harness({ own: () => undefined, agentApp: () => undefined, log: () => undefined });
     try {
       const body = '{"type":"url_verification","challenge":"c"}';
-      assert.equal((await h.post(SLACK_EVENTS_PREFIX, body, { ...JSON_TYPE, ...signed(body) })).status, 404);
-      assert.equal((await h.post(SLACK_COMMANDS_PREFIX, 'command=%2Fagent', { ...FORM_TYPE, ...signed('command=%2Fagent') })).status, 404);
+      const events = await h.post(SLACK_EVENTS_PREFIX, body, { ...JSON_TYPE, ...signed(body) });
+      assert.equal(events.status, 401);
+      assert.deepEqual(JSON.parse(events.text), { ok: false, error: 'request_not_verified' });
+      assert.equal((await h.post(SLACK_COMMANDS_PREFIX, 'command=%2Fagent', { ...FORM_TYPE, ...signed('command=%2Fagent') })).status, 401);
     } finally {
       h.close();
     }
@@ -289,12 +294,52 @@ describe('Events API through the kernel route stack', () => {
 
   test('until the operator grants the paths the kernel answers Slack 401', async () => {
     const { channel } = fakeChannel();
-    const h = await harness({ own: () => deps(channel), agentApp: () => undefined }, []);
+    const h = await harness({ own: () => deps(channel), agentApp: () => undefined, log: () => undefined }, []);
     try {
       const body = '{"type":"url_verification","challenge":"c"}';
       assert.equal((await h.post(SLACK_EVENTS_PREFIX, body, { ...JSON_TYPE, ...signed(body) })).status, 401);
     } finally {
       h.close();
     }
+  });
+});
+
+describe('refusal log', () => {
+  type Line = { level: string; message: string; context?: Record<string, unknown> };
+
+  test('the path is logged without query string, cut to 200 characters', async () => {
+    const lines: Line[] = [];
+    const { channel } = fakeChannel();
+    const h = await harness({ own: () => deps(channel), agentApp: () => undefined, log: (level, message, context) => void lines.push({ level, message, ...(context ? { context } : {}) }) });
+    try {
+      const body = '{"type":"url_verification","challenge":"c"}';
+      await h.post(`${SLACK_EVENTS_PREFIX}?${'q'.repeat(4000)}=1`, body, { ...JSON_TYPE, ...signed(body, 'another-secret') });
+      await h.post(`${SLACK_AGENT_BOTS_PREFIX}/${'u'.repeat(300)}/events`, body, { ...JSON_TYPE, ...signed(body) });
+    } finally {
+      h.close();
+    }
+    assert.deepEqual(lines.map((l) => [l.level, l.context?.['reason'], l.context?.['path']]), [
+      ['warn', 'bad', `${SLACK_EVENTS_PREFIX}/`],
+      ['warn', 'unknown_app', `${SLACK_AGENT_BOTS_PREFIX}/${'u'.repeat(300)}/events`.slice(0, 200)],
+    ]);
+  });
+
+  test('per reason one warn line a minute with the count moved to debug since the last one', () => {
+    const lines: Line[] = [];
+    let clock = 1_000_000;
+    const refuse = createRefusalLog((level, message, context) => void lines.push({ level, message, ...(context ? { context } : {}) }), () => clock);
+    refuse('bad', '/a');
+    refuse('bad', '/a');
+    refuse('bad', '/a');
+    refuse('stale', '/a');
+    clock += 60_000;
+    refuse('bad', '/a');
+    assert.deepEqual(lines.map((l) => [l.level, l.context?.['reason'], l.context?.['suppressedSinceLastWarning']]), [
+      ['warn', 'bad', 0],
+      ['debug', 'bad', undefined],
+      ['debug', 'bad', undefined],
+      ['warn', 'stale', 0],
+      ['warn', 'bad', 2],
+    ]);
   });
 });

@@ -30,7 +30,7 @@ function fakeChannel() {
 async function withServer<T>(channel: SlackChannel, run: (base: string) => Promise<T>): Promise<T> {
   const kernel = kernelRoutes();
   const deps = { signingSecret: SECRET, channel, log: () => undefined, state: createChannelState() };
-  registerWebhookRoutes(kernel.routes, { own: () => deps, agentApp: () => undefined });
+  registerWebhookRoutes(kernel.routes, { own: () => deps, agentApp: () => undefined, log: () => undefined });
   const server = await kernel.listen(declaredPublicPaths());
   try {
     return await run(server.base);

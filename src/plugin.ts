@@ -314,6 +314,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
         const app = fleet.agentAppByMember(member) as SlackAgentAppRuntime | undefined;
         return app ? { signingSecret: app.signingSecret, channel: app.channel, log: core.log.bind(core), state: app.state } : undefined;
       },
+      log: core.log.bind(core),
     }),
   );
 
