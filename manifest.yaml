@@ -21,7 +21,7 @@ identity:
   kind: "channel"
   domain: "slack"
   name: "Slack"
-  version: "0.8.0"                         # === package.json "version"
+  version: "0.9.0"                         # === package.json "version"
   description: "Slack-Channel via Events API (Webhook, prod-empfohlen) oder Socket Mode (Fallback ohne Public-Host). Routet Slack-DMs und @Mentions an deine Agenten."
   authors:
     - name: "byte5 GmbH"
@@ -99,9 +99,12 @@ setup:
       **Option A — Events API (for production, public HTTPS host)**
       1. **Basic Information** → **App Credentials** → copy the **Signing Secret** → field **Signing Secret**.
       2. Set the **Public HTTPS Base-URL** field (e.g. `https://bot.example.com`).
-      3. Left sidebar → **Event Subscriptions** → **Enable** → **Request URL**:
+      3. In idaria, grant the public paths `/api/slack/events`, `/api/slack/commands` and
+         `/api/slack/agent-bots` on the plugin page (also after an update from 0.8.x).
+         Without the grant idaria answers Slack with 401 and the Request URL check fails.
+      4. Left sidebar → **Event Subscriptions** → **Enable** → **Request URL**:
          `<your-base-url>/api/slack/events` (must be reachable, Slack verifies immediately).
-      4. **Subscribe to bot events**: `app_mention`, `message.im`, `message.channels`,
+      5. **Subscribe to bot events**: `app_mention`, `message.im`, `message.channels`,
          `message.groups`, `message.mpim`, `member_joined_channel`, `member_left_channel`
          (and `reaction_added`, `reaction_removed` with `reactions:read`) → **Save Changes**.
          The membership events tell a facilitating agent who joined or left.
@@ -160,9 +163,12 @@ setup:
       **Variante A — Events API (für Produktion, öffentlicher HTTPS-Host)**
       1. **Basic Information** → **App Credentials** → **Signing Secret** kopieren → Feld **Signing Secret**.
       2. Feld **Public HTTPS Base-URL** setzen (z.B. `https://bot.example.com`).
-      3. Linke Leiste → **Event Subscriptions** → **Enable** → **Request URL**:
+      3. In idaria auf der Plugin-Seite die öffentlichen Pfade `/api/slack/events`,
+         `/api/slack/commands` und `/api/slack/agent-bots` freigeben (auch nach einem Update von 0.8.x).
+         Ohne Freigabe antwortet idaria Slack mit 401 und die Prüfung der Request URL schlägt fehl.
+      4. Linke Leiste → **Event Subscriptions** → **Enable** → **Request URL**:
          `<deine-base-url>/api/slack/events` (muss erreichbar sein, Slack verifiziert sofort).
-      4. **Subscribe to bot events**: `app_mention`, `message.im`, `message.channels`,
+      5. **Subscribe to bot events**: `app_mention`, `message.im`, `message.channels`,
          `message.groups`, `message.mpim`, `member_joined_channel`, `member_left_channel`
          (und `reaction_added`, `reaction_removed` mit `reactions:read`) → **Save Changes**.
          Die Mitglieder-Events sagen einem moderierenden Agenten, wer dazukam oder ging.
@@ -201,7 +207,7 @@ setup:
     - key: "public_base_url"
       type: "url"
       label: "Public HTTPS Base-URL (Events API)"
-      help: "Öffentliche HTTPS-Origin, unter der die Middleware erreichbar ist (z.B. https://bot.example.com). GESETZT → Events-API-Modus: trage `<base>/api/slack/events` in deiner Slack-App unter Event Subscriptions als Request URL ein. LEER → Socket-Mode-Fallback (kein Public-Host, gut für lokale Dev)."
+      help: "Öffentliche HTTPS-Origin, unter der die Middleware erreichbar ist (z.B. https://bot.example.com). GESETZT → Events-API-Modus: gib auf der Plugin-Seite die öffentlichen Pfade `/api/slack/events`, `/api/slack/commands` und `/api/slack/agent-bots` frei und trage `<base>/api/slack/events` in deiner Slack-App unter Event Subscriptions als Request URL ein. LEER → Socket-Mode-Fallback (kein Public-Host, gut für lokale Dev)."
       required: false
 
     - key: "signing_secret"
@@ -264,6 +270,17 @@ permissions:
     outbound:
       - "slack.com"
       - "*.slack.com"
+  # The three Events API mounts. Slack posts without an idaria session, so the
+  # kernel's session gate answers them 401 until the operator grants these
+  # prefixes (plugin page → public paths). Each handler authenticates the
+  # request itself: Slack's `X-Slack-Signature` HMAC over the raw body with
+  # the app's Signing Secret, within a 5-minute window; nothing is parsed or
+  # handed on before it verifies. The admin router (`/api/slack-channel/admin`)
+  # is deliberately NOT listed. Socket Mode needs no grant.
+  public_paths:
+    - "/api/slack/events"
+    - "/api/slack/commands"
+    - "/api/slack/agent-bots"
   filesystem:
     scratch: false
 
@@ -302,8 +319,9 @@ admin_ui_path: "/api/slack-channel/admin/index.html"
 
 # ---------------------------------------------------------------------------
 # Channel block (schema section 14). Declares the PRIMARY (recommended)
-# transport: the Events API webhook. The plugin self-mounts the route via
-# ctx.routes.register and verifies the X-Slack-Signature itself
+# transport: the Events API webhook. The plugin self-mounts the routes via
+# ctx.routes.register (auth 'custom', body 'raw', beneath
+# permissions.public_paths) and verifies the X-Slack-Signature itself
 # (verify_signature: true). When public_base_url is empty the plugin instead
 # opens a Socket Mode WebSocket at runtime (no route) — the manifest block
 # stays descriptive; the kernel does not auto-wire either path.

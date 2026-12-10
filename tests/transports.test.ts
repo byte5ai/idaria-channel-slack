@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import type { Server } from 'node:http';
 import { test } from 'node:test';
 
-import express from 'express';
-
-import { createEventsApiRouter } from '../src/eventsApiTransport.js';
+import { registerWebhookRoutes } from '../src/eventsApiTransport.js';
 import type { SlackSlashCommandPayload } from '../src/inbound.js';
 import type { SlackChannel } from '../src/slackChannel.js';
 import { routeSocketEnvelope } from '../src/socketModeTransport.js';
 import { createChannelState } from '../src/state.js';
+import { declaredPublicPaths, kernelRoutes } from './kernelRoutes.js';
 
 const SECRET = 'signing-secret';
 
@@ -28,15 +26,14 @@ function fakeChannel() {
   return { channel, events, commands, others };
 }
 
+/** The plugin's webhook routes behind the kernel's route stack, paths granted. */
 async function withServer<T>(channel: SlackChannel, run: (base: string) => Promise<T>): Promise<T> {
-  const app = express();
-  app.use('/api/slack', createEventsApiRouter({ signingSecret: SECRET, channel, log: () => undefined, state: createChannelState() }));
-  const server: Server = await new Promise((resolve) => {
-    const s = app.listen(0, '127.0.0.1', () => resolve(s));
-  });
+  const kernel = kernelRoutes();
+  const deps = { signingSecret: SECRET, channel, log: () => undefined, state: createChannelState() };
+  registerWebhookRoutes(kernel.routes, { own: () => deps, agentApp: () => undefined, log: () => undefined });
+  const server = await kernel.listen(declaredPublicPaths());
   try {
-    const { port } = server.address() as { port: number };
-    return await run(`http://127.0.0.1:${String(port)}`);
+    return await run(server.base);
   } finally {
     server.close();
   }
@@ -72,7 +69,7 @@ test('a command with a bad signature or a stale timestamp is refused and not ing
     const bad = await fetch(`${base}/api/slack/commands`, { method: 'POST', headers: { ...headers, ...signed(body, undefined, 'other') }, body });
     assert.equal(bad.status, 401);
     const stale = await fetch(`${base}/api/slack/commands`, { method: 'POST', headers: { ...headers, ...signed(body, '1000') }, body });
-    assert.equal(stale.status, 400);
+    assert.equal(stale.status, 401);
   });
   assert.deepEqual(commands, []);
 });
