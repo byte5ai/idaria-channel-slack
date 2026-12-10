@@ -56,6 +56,21 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
 
   const publicBaseUrl = (ctx.config.get<string>('public_base_url') ?? '').trim();
   const mode: 'webhook' | 'socket' = publicBaseUrl ? 'webhook' : 'socket';
+
+  // The transport's credential, checked before anything is registered: a
+  // failed activation must leave no route behind.
+  const signingSecret = mode === 'webhook' ? await ctx.secrets.get('signing_secret') : undefined;
+  if (mode === 'webhook' && !signingSecret) {
+    throw new Error(
+      '@idaria/channel-slack: a public_base_url is set (Events API mode) but no signing_secret — add the Slack app Signing Secret in the plugin setup, or clear public_base_url to use Socket Mode',
+    );
+  }
+  const appToken = mode === 'socket' ? await ctx.secrets.get('app_token') : undefined;
+  if (mode === 'socket' && !appToken) {
+    throw new Error(
+      '@idaria/channel-slack: no public_base_url set (Socket Mode) but no app_token — add an App-Level Token (xapp-…, scope connections:write), or set public_base_url to use the Events API',
+    );
+  }
   const requestUrl = publicBaseUrl ? joinUrl(publicBaseUrl, SLACK_EVENTS_PREFIX) : undefined;
 
   const respondInChannels =
@@ -288,16 +303,9 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
   // themselves. The operator grants the paths; until then the kernel answers
   // Slack 401. Registered in both transports (see registerWebhookRoutes); only
   // Events API mode gives them an app to answer for.
-  let ownWebhook: EventsApiRouterDeps | undefined;
-  if (mode === 'webhook') {
-    const signingSecret = await ctx.secrets.get('signing_secret');
-    if (!signingSecret) {
-      throw new Error(
-        '@idaria/channel-slack: a public_base_url is set (Events API mode) but no signing_secret — add the Slack app Signing Secret in the plugin setup, or clear public_base_url to use Socket Mode',
-      );
-    }
-    ownWebhook = { signingSecret, channel, log: core.log.bind(core), state };
-  }
+  const ownWebhook: EventsApiRouterDeps | undefined = signingSecret
+    ? { signingSecret, channel, log: core.log.bind(core), state }
+    : undefined;
   disposers.push(
     ...registerWebhookRoutes(ctx.routes, {
       own: () => ownWebhook,
@@ -336,13 +344,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
   }
 
   // Socket Mode fallback.
-  const appToken = await ctx.secrets.get('app_token');
-  if (!appToken) {
-    throw new Error(
-      '@idaria/channel-slack: no public_base_url set (Socket Mode) but no app_token — add an App-Level Token (xapp-…, scope connections:write), or set public_base_url to use the Events API',
-    );
-  }
-
+  if (!appToken) throw new Error('@idaria/channel-slack: app_token missing'); // checked above; narrows the type
   const transport = new SocketModeTransport({ appToken, channel, log: core.log.bind(core), state });
   onReconnect = () => transport.reconnect();
   transport.start();

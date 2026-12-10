@@ -173,6 +173,66 @@ describe('Events API through the kernel route stack', () => {
     assert.deepEqual(events, []);
   });
 
+  test('a malformed timestamp or a signature of the wrong shape is 401, never a skipped window or a 500', async () => {
+    const { channel, events } = fakeChannel();
+    const h = await harness({ own: () => deps(channel), agentApp: () => undefined });
+    try {
+      const body = '{"type":"url_verification","challenge":"c"}';
+      for (const ts of ['abc', '1e3', '-5', ' 123', '1234567890123']) {
+        assert.equal((await h.post(SLACK_EVENTS_PREFIX, body, { ...JSON_TYPE, ...signed(body, SECRET, ts) })).status, 401, ts);
+      }
+      const ts = String(Math.floor(Date.now() / 1000));
+      for (const sig of ['v0=abc', 'abc', '']) {
+        const res = await h.post(SLACK_EVENTS_PREFIX, body, { ...JSON_TYPE, 'x-slack-request-timestamp': ts, 'x-slack-signature': sig });
+        assert.equal(res.status, 401, sig);
+      }
+    } finally {
+      h.close();
+    }
+    assert.deepEqual(events, []);
+  });
+
+  test('url_verification through the stack marks the URL as verified', async () => {
+    const { channel } = fakeChannel();
+    const own = deps(channel);
+    const h = await harness({ own: () => own, agentApp: () => undefined });
+    try {
+      const body = '{"type":"url_verification","challenge":"c"}';
+      assert.notEqual(own.state.urlVerified, true);
+      assert.equal((await h.post(SLACK_EVENTS_PREFIX, body, { ...JSON_TYPE, ...signed(body) })).status, 200);
+      assert.equal(own.state.urlVerified, true);
+    } finally {
+      h.close();
+    }
+  });
+
+  test('slash command form fields are decoded like Slack encodes them; a repeated key is one string', async () => {
+    const { channel, commands } = fakeChannel();
+    const h = await harness({ own: () => deps(channel), agentApp: () => undefined });
+    try {
+      const body = 'command=%2Fagent&text=sprich+mit+J%C3%BCrgen&text=Mira&user_id=U1&channel_id=C1';
+      assert.equal((await h.post(SLACK_COMMANDS_PREFIX, body, { ...FORM_TYPE, ...signed(body) })).status, 200);
+    } finally {
+      h.close();
+    }
+    await tick();
+    assert.equal(commands[0]?.command, '/agent');
+    assert.equal(commands[0]?.text, 'Mira');
+    const first = await (async () => {
+      const { channel: c2, commands: cmds } = fakeChannel();
+      const h2 = await harness({ own: () => deps(c2), agentApp: () => undefined });
+      try {
+        const body = 'command=%2Fagent&text=sprich+mit+J%C3%BCrgen&user_id=U1&channel_id=C1';
+        await h2.post(SLACK_COMMANDS_PREFIX, body, { ...FORM_TYPE, ...signed(body) });
+      } finally {
+        h2.close();
+      }
+      await tick();
+      return cmds[0]?.text;
+    })();
+    assert.equal(first, 'sprich mit Jürgen');
+  });
+
   test('an app without a signing secret verifies nothing', async () => {
     const { channel } = fakeChannel();
     const h = await harness({ own: () => deps(channel, ''), agentApp: () => deps(channel, '') });
