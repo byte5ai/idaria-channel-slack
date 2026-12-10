@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
+
+- **Events API mode works again (#20).** The kernel answered every Slack request with 401: the webhook routes were registered without options and so sat behind the session gate, and the router read the body itself after the kernel's global JSON parser had already consumed it, so the signature check had no bytes. The three webhook routes are now separate `ctx.routes` registrations with `auth: 'custom'` and `body: 'raw'` at exactly `/api/slack/events`, `/api/slack/commands` and `/api/slack/agent-bots`, which the manifest declares in `permissions.public_paths`. The routers verify the signature over `req.rawBody` first and parse afterwards (JSON for events, form fields for slash commands).
+- **Operators must grant the public paths** on the plugin page, also when updating from 0.8.x; until then Slack gets 401. Socket Mode needs no grant. The setup guide and README say so.
+- The routes are registered in Socket Mode too and answer 404 there, so a granted path always has a router (the kernel refuses to activate a plugin whose granted public path has none).
+- The signature check stays strict: 5-minute window, constant-time compare, nothing parsed before it verifies. New: an app without a Signing Secret verifies nothing (an empty HMAC key would be forgeable), and an expired timestamp is 401 like every other failed check (was 400). A failed check answers `request_not_verified` without saying which check failed; the reason goes to the log. A verified body that is not a JSON object is 400.
 
 - Failure texts the channel hands to the kernel and to its admin page (send and reaction outcomes, roster status, readiness, people search, connection state, reconnect) are now fixed English sentences with a code; Slack's own error text goes to the server log under the same code (idaria ADR 0406). A roster that is not complete also carries `statusCode` (builds against `@idaria/channel-sdk` 0.3.29; no new `compat.core` floor, an older kernel ignores the field).
 - Build: `@idaria/plugin-api` and `@idaria/channel-sdk` from npm (exact devDependencies, ADR 0405); no idaria checkout needed. Packaging fails if the plugin-api version and the `compat.core` lower bound differ.

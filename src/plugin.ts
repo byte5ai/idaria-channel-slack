@@ -19,7 +19,7 @@ import {
   type AgentAppDeps,
   type SlackAgentApp,
 } from './agentApps.js';
-import { createAgentBotsEventsRouter, createEventsApiRouter } from './eventsApiTransport.js';
+import { registerWebhookRoutes, SLACK_EVENTS_PREFIX, type EventsApiRouterDeps } from './eventsApiTransport.js';
 import { SlackOutbox } from './outbox.js';
 import { SLACK_CHANNEL_TYPE } from './renderer.js';
 import { SlackChannel, slackBotChannelKey } from './slackChannel.js';
@@ -34,8 +34,6 @@ import { createChannelState, patchState } from './state.js';
 import { createSlackProactiveSend, createSlackRoutineTurn, ROUTINES_INTEGRATION_SERVICE } from './routines.js';
 import { handleSlackTurn, type TurnDeps } from './turn.js';
 
-const EVENTS_ROUTE_PREFIX = '/api/slack';
-const EVENTS_PATH = `${EVENTS_ROUTE_PREFIX}/events`;
 
 /**
  * Channel-plugin entry. The kernel's dynamic channel resolver imports this
@@ -58,7 +56,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
 
   const publicBaseUrl = (ctx.config.get<string>('public_base_url') ?? '').trim();
   const mode: 'webhook' | 'socket' = publicBaseUrl ? 'webhook' : 'socket';
-  const requestUrl = publicBaseUrl ? joinUrl(publicBaseUrl, EVENTS_PATH) : undefined;
+  const requestUrl = publicBaseUrl ? joinUrl(publicBaseUrl, SLACK_EVENTS_PREFIX) : undefined;
 
   const respondInChannels =
     ctx.config.get<string>('respond_in_channels') === 'all' ? 'all' : 'mention';
@@ -270,17 +268,6 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
       },
       log: (level, message) => core.log(level, message),
     };
-    if (mode === 'webhook') {
-      disposers.push(
-        ctx.routes.register(
-          `${EVENTS_ROUTE_PREFIX}/agent-bots`,
-          createAgentBotsEventsRouter((member) => {
-            const app = fleet.agentAppByMember(member) as SlackAgentAppRuntime | undefined;
-            return app ? { signingSecret: app.signingSecret, channel: app.channel, log: core.log.bind(core), state: app.state } : undefined;
-          }),
-        ),
-      );
-    }
     disposers.push(() => void fleet.closeAll());
     // In the background: Slack's token checks can exceed the activate budget.
     void startStoredAgentApps(appDeps).catch((err: unknown) =>
@@ -294,6 +281,14 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
     }
   };
 
+  // --- Events API webhooks ----------------------------------------------
+  // Slack posts without an idaria session, so the routes are registered with
+  // `auth: 'custom'` + `body: 'raw'` beneath the manifest's
+  // `permissions.public_paths` and check Slack's signature over the raw bytes
+  // themselves. The operator grants the paths; until then the kernel answers
+  // Slack 401. Registered in both transports (see registerWebhookRoutes); only
+  // Events API mode gives them an app to answer for.
+  let ownWebhook: EventsApiRouterDeps | undefined;
   if (mode === 'webhook') {
     const signingSecret = await ctx.secrets.get('signing_secret');
     if (!signingSecret) {
@@ -301,15 +296,21 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
         '@idaria/channel-slack: a public_base_url is set (Events API mode) but no signing_secret — add the Slack app Signing Secret in the plugin setup, or clear public_base_url to use Socket Mode',
       );
     }
+    ownWebhook = { signingSecret, channel, log: core.log.bind(core), state };
+  }
+  disposers.push(
+    ...registerWebhookRoutes(ctx.routes, {
+      own: () => ownWebhook,
+      agentApp: (member) => {
+        if (mode !== 'webhook') return undefined;
+        const app = fleet.agentAppByMember(member) as SlackAgentAppRuntime | undefined;
+        return app ? { signingSecret: app.signingSecret, channel: app.channel, log: core.log.bind(core), state: app.state } : undefined;
+      },
+    }),
+  );
 
-    // Agents' apps first: the more specific prefix.
+  if (mode === 'webhook') {
     await agentApps();
-    disposers.push(
-      ctx.routes.register(
-        EVENTS_ROUTE_PREFIX,
-        createEventsApiRouter({ signingSecret, channel, log: core.log.bind(core), state }),
-      ),
-    );
 
     // Learn identity + validate the bot token in the background; the webhook
     // route is already mounted so url_verification can pass immediately.

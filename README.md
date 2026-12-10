@@ -102,6 +102,20 @@ A facilitating agent (spec 2043) moderates a Slack channel or group chat through
 
 Use the Events API transport for production. Socket Mode works without a public host.
 
+### Public paths for the Events API
+
+Slack posts to idaria without an idaria session. The plugin declares the three paths it receives on in `permissions.public_paths`, and idaria serves them only after you grant them on the plugin page:
+
+| Path | What Slack sends there |
+| --- | --- |
+| `/api/slack/events` | Events and the one-time Request URL check |
+| `/api/slack/commands` | The `/agent` slash command |
+| `/api/slack/agent-bots` | Events and commands of agents' own apps |
+
+Until they are granted, idaria answers Slack with 401 and the Request URL check in Slack fails. This also applies after an update from 0.8.x: grant the paths once after installing 0.9.0. Each request is still checked by the plugin itself: Slack's `X-Slack-Signature` over the raw body with the app's Signing Secret, at most 5 minutes old, before anything is read. Without a Signing Secret every request is refused.
+
+If you do not want to open public paths, use Socket Mode instead: leave the Public HTTPS Base-URL empty and set an App-Level Token. Socket Mode needs no grant.
+
 ## Build from source
 
 ```bash

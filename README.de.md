@@ -102,6 +102,20 @@ Ein moderierender Agent (Spec 2043) moderiert einen Slack-Channel oder Gruppench
 
 Nutze für die Produktion den Events-API-Transport. Socket Mode funktioniert ohne öffentlichen Host.
 
+### Öffentliche Pfade für die Events API
+
+Slack schickt seine Anfragen ohne idaria-Sitzung. Das Plugin deklariert die drei Pfade, auf denen es empfängt, in `permissions.public_paths`, und idaria bedient sie erst, wenn du sie auf der Plugin-Seite freigibst:
+
+| Pfad | Was Slack dorthin schickt |
+| --- | --- |
+| `/api/slack/events` | Events und die einmalige Prüfung der Request URL |
+| `/api/slack/commands` | Den Slash-Befehl `/agent` |
+| `/api/slack/agent-bots` | Events und Befehle der eigenen Apps von Agenten |
+
+Bis zur Freigabe antwortet idaria Slack mit 401, und die Prüfung der Request URL in Slack schlägt fehl. Das gilt auch nach einem Update von 0.8.x: Gib die Pfade nach der Installation von 0.9.0 einmal frei. Jede Anfrage prüft das Plugin weiterhin selbst: Slacks `X-Slack-Signature` über den Rohinhalt mit dem Signing Secret der App, höchstens 5 Minuten alt, bevor irgendetwas gelesen wird. Ohne Signing Secret wird jede Anfrage abgelehnt.
+
+Wenn du keine öffentlichen Pfade öffnen willst, nimm stattdessen Socket Mode: Public HTTPS Base-URL leer lassen und einen App-Level-Token eintragen. Socket Mode braucht keine Freigabe.
+
 ## Aus dem Quellcode bauen
 
 ```bash

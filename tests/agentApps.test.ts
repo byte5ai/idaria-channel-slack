@@ -18,13 +18,14 @@ import {
   type SlackAgentApp,
   type SlackBotIdentity,
 } from '../src/agentApps.js';
-import { createAgentBotsEventsRouter } from '../src/eventsApiTransport.js';
+import { SLACK_AGENT_BOTS_PREFIX, SLACK_WEBHOOK_ROUTE_OPTIONS, createAgentBotsEventsRouter } from '../src/eventsApiTransport.js';
 import { buildIncomingTurn } from '../src/inbound.js';
 import { SlackOutbox } from '../src/outbox.js';
 import { createSlackSendProviders } from '../src/slackSendProviders.js';
 import { createChannelState } from '../src/state.js';
 import { handleSlackTurn } from '../src/turn.js';
 import { MIRA, RecordingSink, SpyOutbox, agentReturning, answer } from './helpers.js';
+import { declaredPublicPaths, kernelRoutes } from './kernelRoutes.js';
 
 // Shaped like Slack credentials, but not real ones.
 const DEFAULT_TOKEN = 'xoxb-fake-default-app-token-0000000000';
@@ -242,14 +243,17 @@ describe('an agent app routes only to its own agent', () => {
 });
 
 describe('agent app webhooks', () => {
+  // Through the kernel's route stack (raw body ahead of its JSON parser,
+  // public paths granted), at the prefix the plugin registers.
   async function post(router: express.Router, path: string, body: unknown, secret: string): Promise<number> {
-    const server = express().use(router).listen(0);
+    const kernel = kernelRoutes();
+    kernel.routes.register(SLACK_AGENT_BOTS_PREFIX, router, SLACK_WEBHOOK_ROUTE_OPTIONS);
+    const server = await kernel.listen(declaredPublicPaths());
     try {
-      const port = (server.address() as { port: number }).port;
       const raw = JSON.stringify(body);
       const ts = String(Math.floor(Date.now() / 1000));
       const sig = `v0=${createHmac('sha256', secret).update(`v0:${ts}:${raw}`).digest('hex')}`;
-      const res = await fetch(`http://127.0.0.1:${String(port)}${path}`, {
+      const res = await fetch(`${server.base}${SLACK_AGENT_BOTS_PREFIX}${path}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-slack-request-timestamp': ts, 'x-slack-signature': sig },
         body: raw,
