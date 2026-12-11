@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { ConversationMembershipEvent, ConversationMessageEvent, IncomingTurn } from '@idaria/channel-sdk';
+import type { ChatMembershipEvent, ChatMessageEvent, IncomingTurn } from '@idaria/channel-sdk';
 
 import { routeSlackEvent } from '../src/eventRouter.js';
 import { SlackChannel, type AccessPolicy, type SlackChannelDeps } from '../src/slackChannel.js';
@@ -21,14 +21,14 @@ const humanInfo: UsersInfo = async ({ user }) => ({ user: { profile: { email: `$
 function rig(
   opts: {
     policy?: Partial<AccessPolicy>;
-    delivery?: (conversationId: string) => Delivery;
+    delivery?: (chatId: string) => Delivery;
     botId?: string;
     usersInfo?: UsersInfo;
     now?: () => number;
   } = {},
 ) {
-  const messages: ConversationMessageEvent[] = [];
-  const membership: ConversationMembershipEvent[] = [];
+  const messages: ChatMessageEvent[] = [];
+  const membership: ChatMembershipEvent[] = [];
   const turns: IncomingTurn[] = [];
   const forgotten: string[] = [];
   const asked: string[] = [];
@@ -45,9 +45,9 @@ function rig(
     ...(opts.now ? { now: opts.now } : {}),
     ...(opts.delivery
       ? {
-          deliveryOf: (conversationId: string, key: string) => {
+          deliveryOf: (chatId: string, key: string) => {
             asked.push(key);
-            return opts.delivery!(conversationId);
+            return opts.delivery!(chatId);
           },
         }
       : {}),
@@ -90,7 +90,7 @@ test('field scenario (spec B §9 criterion 1) through plain text: four ranked vo
   );
   for (const m of r.messages) {
     assert.equal(m.kind, 'created');
-    assert.equal(m.conversationId, 'CFAC');
+    assert.equal(m.chatId, 'CFAC');
     assert.equal(m.receivedByChannelKey, 'slack-bot:ubot');
     assert.equal(m.author.kind, 'slack-user');
     assert.equal(m.author.email, `${m.author.id.toLowerCase()}@example.com`);
@@ -162,7 +162,7 @@ test('edits, deletions and reactions follow the subscription, the DM policy and 
   const listed = rig({ policy: { allowlist: new Set(['COK']) } });
   await listed.deliver({ type: 'reaction_added', user: 'UANNA', reaction: '+1', item: { type: 'message', channel: 'CFAC', ts: '1.1' } });
   await listed.deliver({ type: 'reaction_added', user: 'UANNA', reaction: '+1', item: { type: 'message', channel: 'COK', ts: '1.1' } });
-  assert.deepEqual(listed.messages.map((m) => m.conversationId), ['COK']);
+  assert.deepEqual(listed.messages.map((m) => m.chatId), ['COK']);
   const dmOff = rig({ policy: { allowDms: false } });
   await dmOff.deliver({ type: 'message', subtype: 'message_deleted', channel: 'D1', ts: '2.0', deleted_ts: '1.0', previous_message: { user: 'UANNA', ts: '1.0' } });
   assert.equal(dmOff.messages.length, 0);
@@ -175,13 +175,13 @@ test('a member joining or leaving reaches the kernel and drops the cached roster
   await r.deliver(joined);
   await r.deliver({ type: 'member_left_channel', user: 'UBERT', channel: 'CFAC', channel_type: 'C', event_ts: '401.0' });
   assert.deepEqual(
-    r.membership.map((e) => [e.kind, e.conversationId, e.members.map((m) => m.id), e.occurredAt]),
+    r.membership.map((e) => [e.kind, e.chatId, e.members.map((m) => m.id), e.occurredAt]),
     [
       ['members_added', 'CFAC', ['UEVA'], new Date(400_000).toISOString()],
       ['members_removed', 'CFAC', ['UBERT'], new Date(401_000).toISOString()],
     ],
   );
-  assert.ok(r.membership.every((e) => e.channelId === 'slack-1' && e.channelType === 'slack' && e.conversationType === 'group'));
+  assert.ok(r.membership.every((e) => e.channelId === 'slack-1' && e.channelType === 'slack' && e.chatType === 'group'));
   assert.deepEqual(r.forgotten, ['CFAC', 'CFAC']);
 });
 
@@ -201,7 +201,7 @@ test('a human group message proves presence once per conversation (bot_present);
   await r.deliver(msg('UBERT', 'hallo', '600.2'));
   await r.deliver({ ...msg('UANNA', 'hallo', '600.3'), channel: 'D1', channel_type: 'im' });
   assert.deepEqual(
-    r.membership.map((e) => [e.kind, e.conversationId, e.kind === 'bot_present' ? e.addedBy?.id : undefined]),
+    r.membership.map((e) => [e.kind, e.chatId, e.kind === 'bot_present' ? e.addedBy?.id : undefined]),
     [['bot_present', 'CFAC', 'UANNA']],
   );
 });
@@ -301,8 +301,8 @@ test('an edit handed over while its created still waits is emitted after it', as
   const edited = r.deliver({ type: 'message', subtype: 'message_changed', channel: 'CFAC', ts: '150.0', message: { user: 'UBERT', text: 'B > A', ts: '100.2', edited: { ts: '150.0' } } });
   const other = r.deliver({ ...msg('UANNA', 'hi', '1.1'), channel: 'COTHER' });
   await other;
-  assert.deepEqual(r.messages.map((m) => m.conversationId), ['COTHER'], 'another conversation is not held up');
+  assert.deepEqual(r.messages.map((m) => m.chatId), ['COTHER'], 'another conversation is not held up');
   release();
   await Promise.all([created, edited]);
-  assert.deepEqual(r.messages.filter((m) => m.conversationId === 'CFAC').map((m) => m.kind), ['created', 'edited']);
+  assert.deepEqual(r.messages.filter((m) => m.chatId === 'CFAC').map((m) => m.kind), ['created', 'edited']);
 });

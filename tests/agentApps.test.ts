@@ -187,11 +187,11 @@ describe('fleet', () => {
     const miraSink = new RecordingSink();
     const r = rig('webhook', mira, defaultSink);
     await r.fleet.add(app('UMIRA01', miraSink));
-    const { conversation } = createSlackSendProviders((key) => r.fleet.sendFor(key));
-    assert.equal((await conversation.sendToConversation('C1', { text: 'Hallo von Mira' }, { asChannelKey: 'slack-bot:umira01' })).outcome, 'delivered');
+    const { chat } = createSlackSendProviders((key) => r.fleet.sendFor(key));
+    assert.equal((await chat.sendToChat('C1', { text: 'Hallo von Mira' }, { asChannelKey: 'slack-bot:umira01' })).outcome, 'delivered');
     assert.deepEqual(miraSink.calls.map((c) => c.text), ['Hallo von Mira']);
     assert.equal(defaultSink.calls.length, 0);
-    const unknown = await conversation.sendToConversation('C1', { text: 'x' }, { asChannelKey: 'slack-bot:uother' });
+    const unknown = await chat.sendToChat('C1', { text: 'x' }, { asChannelKey: 'slack-bot:uother' });
     assert.equal(unknown.outcome === 'unreachable' && unknown.code, 'not_permitted');
   });
 
@@ -280,7 +280,7 @@ describe('agent app webhooks', () => {
   });
 });
 
-describe('two facilitators (spec 2043 §9 criterion 9, issue #6)', () => {
+describe('two moderators (spec 2043 §9 criterion 9, issue #6)', () => {
   test('two agent apps post as two distinct identities in two groups, never through each other or the shared app', async () => {
     const shared = new RecordingSink();
     const { fleet } = rig('webhook', mira, shared);
@@ -288,9 +288,9 @@ describe('two facilitators (spec 2043 §9 criterion 9, issue #6)', () => {
     const benSink = new RecordingSink();
     await fleet.add(app('UMIRA01', miraSink));
     await fleet.add(app('UBEN01', benSink));
-    const { conversation } = createSlackSendProviders((key) => fleet.sendFor(key));
-    const a = await conversation.sendToConversation('C-GROUP-A', { text: 'Abstimmung offen' }, { asChannelKey: 'slack-bot:umira01' });
-    const b = await conversation.sendToConversation('C-GROUP-B', { text: 'Runde zwei' }, { asChannelKey: 'slack-bot:uben01' });
+    const { chat } = createSlackSendProviders((key) => fleet.sendFor(key));
+    const a = await chat.sendToChat('C-GROUP-A', { text: 'Abstimmung offen' }, { asChannelKey: 'slack-bot:umira01' });
+    const b = await chat.sendToChat('C-GROUP-B', { text: 'Runde zwei' }, { asChannelKey: 'slack-bot:uben01' });
     assert.equal(a.outcome, 'delivered');
     assert.equal(b.outcome, 'delivered');
     assert.deepEqual(miraSink.calls.map((c) => c.target), ['C-GROUP-A']);

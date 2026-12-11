@@ -46,15 +46,15 @@ test('a command turn is channel-level, unthreaded and carries its response_url',
   assert.equal(meta.threadTs, undefined);
   assert.equal(meta.responseUrl, 'https://hooks.slack.com/x');
   assert.equal(meta.commandUserId, 'U1');
-  assert.equal(turn.conversationType, 'group');
+  assert.equal(turn.chatType, 'group');
 });
 
 test('a plain message keeps its thread scope and states direct vs group', () => {
   const ch = buildIncomingTurn('s', { type: 'message', channel: 'C1', user: 'U1', ts: '5.5', channel_type: 'channel' }, 'x', undefined);
   assert.equal((ch.metadata as unknown as SlackTurnMeta).sessionScope, 'slack:C1:5.5');
-  assert.equal(ch.conversationType, 'group');
+  assert.equal(ch.chatType, 'group');
   const dm = buildIncomingTurn('s', { type: 'message', channel: 'D1', user: 'U1', ts: '5.5', channel_type: 'im' }, 'x', undefined);
-  assert.equal(dm.conversationType, 'direct');
+  assert.equal(dm.chatType, 'direct');
 });
 
 test('only de and en are carried as the sender language', () => {
@@ -64,7 +64,7 @@ test('only de and en are carried as the sender language', () => {
   assert.equal(supportedLocale(undefined), undefined);
 });
 
-test('the sender carries the Slack display name, so a facilitator names who started it (slack#6)', () => {
+test('the sender carries the Slack display name, so a moderator names who started it (slack#6)', () => {
   const ev = { type: 'message' as const, channel: 'C1', user: 'U1', ts: '5.5', channel_type: 'channel' };
   const named = buildIncomingTurn('s', ev, 'x', undefined, {}, { displayName: 'Marcel Wege' });
   assert.equal(named.userRef.displayName, 'Marcel Wege');

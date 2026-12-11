@@ -30,16 +30,16 @@ function apps() {
 test("a turn files its conversation, thread and, on an agent's own app, that app", () => {
   const seen: unknown[] = [];
   const routines = { beginRoutineTurn: (info: unknown) => (seen.push(info), <T,>(fn: () => Promise<T>) => fn()) };
-  createSlackRoutineTurn(routines as never, CHANNEL_ID, () => MIRA_KEY)({ userId: 'U1', conversationId: 'C0AAAAAAA', conversationKey: 'slack:C0AAAAAAA', threadTs: '100.1' });
-  createSlackRoutineTurn(routines as never, CHANNEL_ID, () => undefined)({ userId: 'U1', conversationId: 'D0AAAAAAA', conversationKey: 'slack:D0AAAAAAA' });
+  createSlackRoutineTurn(routines as never, CHANNEL_ID, () => MIRA_KEY)({ userId: 'U1', chatId: 'C0AAAAAAA', chatKey: 'slack:C0AAAAAAA', threadTs: '100.1' });
+  createSlackRoutineTurn(routines as never, CHANNEL_ID, () => undefined)({ userId: 'U1', chatId: 'D0AAAAAAA', chatKey: 'slack:D0AAAAAAA' });
   assert.deepEqual(seen, [
     {
       userId: 'U1',
       channel: 'slack',
       conductorBinding: false,
-      conversationRef: { kind: 'channel', channelId: CHANNEL_ID, conversationId: 'C0AAAAAAA', conversationKey: 'slack:C0AAAAAAA', threadTs: '100.1', asChannelKey: MIRA_KEY },
+      chatRef: { kind: 'channel', channelId: CHANNEL_ID, chatId: 'C0AAAAAAA', chatKey: 'slack:C0AAAAAAA', threadTs: '100.1', asChannelKey: MIRA_KEY },
     },
-    { userId: 'U1', channel: 'slack', conductorBinding: false, conversationRef: { kind: 'channel', channelId: CHANNEL_ID, conversationId: 'D0AAAAAAA', conversationKey: 'slack:D0AAAAAAA' } },
+    { userId: 'U1', channel: 'slack', conductorBinding: false, chatRef: { kind: 'channel', channelId: CHANNEL_ID, chatId: 'D0AAAAAAA', chatKey: 'slack:D0AAAAAAA' } },
   ]);
 });
 
@@ -57,7 +57,7 @@ test('the turn runs inside the scope, with the user id the agent sees', async ()
       outbox: new SpyOutbox(),
       log: () => undefined,
       routineTurn: (info) => {
-        events.push({ conversationId: info.conversationId, userId: info.userId });
+        events.push({ chatId: info.chatId, userId: info.userId });
         return async (fn) => {
           inside = true;
           try {
@@ -76,7 +76,7 @@ test('the turn runs inside the scope, with the user id the agent sees', async ()
 
 test("a delivery goes out through the agent's own app, into the thread, without a name line", async () => {
   const a = apps();
-  const ref = { kind: 'channel', conversationId: 'C0AAAAAAA', conversationKey: 'slack:C0AAAAAAA', threadTs: '100.1', asChannelKey: MIRA_KEY };
+  const ref = { kind: 'channel', chatId: 'C0AAAAAAA', chatKey: 'slack:C0AAAAAAA', threadTs: '100.1', asChannelKey: MIRA_KEY };
   await a.send(ref, { text: 'Dein Bericht ist fertig.', speaker: MIRA });
   await a.send(ref, { text: 'Noch etwas.', speaker: BEN });
   assert.deepEqual(a.mira.calls, [
@@ -88,7 +88,7 @@ test("a delivery goes out through the agent's own app, into the thread, without 
 
 test("through the installation's app it is named like an answer when the speaker changes", async () => {
   const a = apps();
-  const ref = { kind: 'channel', conversationId: 'C0AAAAAAA', conversationKey: 'slack:C0AAAAAAA' };
+  const ref = { kind: 'channel', chatId: 'C0AAAAAAA', chatKey: 'slack:C0AAAAAAA' };
   await a.send(ref, { text: 'Eins.', speaker: MIRA });
   await a.send(ref, { text: 'Zwei.', speaker: BEN });
   assert.equal(a.mira.calls.length, 0);
@@ -98,19 +98,45 @@ test("through the installation's app it is named like an answer when the speaker
 test('an app that does not run here is an error; "nothing to report" is dropped', async () => {
   const a = apps();
   await assert.rejects(
-    a.send({ kind: 'channel', conversationId: 'C0AAAAAAA', asChannelKey: 'slack-bot:uother001' }, { text: 'x', speaker: MIRA }),
+    a.send({ kind: 'channel', chatId: 'C0AAAAAAA', asChannelKey: 'slack-bot:uother001' }, { text: 'x', speaker: MIRA }),
     /no Slack app/,
   );
-  await a.send({ kind: 'channel', conversationId: 'C0AAAAAAA', asChannelKey: MIRA_KEY }, { text: 'NO_REPLY', speaker: MIRA } as SemanticAnswer);
+  await a.send({ kind: 'channel', chatId: 'C0AAAAAAA', asChannelKey: MIRA_KEY }, { text: 'NO_REPLY', speaker: MIRA } as SemanticAnswer);
   assert.equal(a.shared.calls.length + a.mira.calls.length, 0);
 });
 
 test('reads only Slack conversations from a ref', () => {
-  assert.deepEqual(parseDeliveryRef({ conversationId: 'C0AAAAAAA', asChannelKey: ' Slack-Bot:U1 ' }), {
-    conversationId: 'C0AAAAAAA',
-    conversationKey: 'slack:C0AAAAAAA',
+  assert.deepEqual(parseDeliveryRef({ chatId: 'C0AAAAAAA', asChannelKey: ' Slack-Bot:U1 ' }), {
+    chatId: 'C0AAAAAAA',
+    chatKey: 'slack:C0AAAAAAA',
     asChannelKey: 'slack-bot:u1',
   });
-  assert.equal(parseDeliveryRef({ conversationId: '-100777' }), undefined);
+  assert.equal(parseDeliveryRef({ chatId: '-100777' }), undefined);
   assert.equal(parseDeliveryRef('C0AAAAAAA'), undefined);
+});
+
+test('delivers to a reference the kernel migrated from `conversationId` to `chatId` (byte5ai/idaria#2978)', async () => {
+  // What plugin 0.9.0 stored: { kind, channelId, conversationId, conversationKey, threadTs, asChannelKey }.
+  // The kernel's migration (core 0161) renamed `conversationId` only; `conversationKey` is this plugin's own key.
+  const migrated = {
+    kind: 'channel',
+    channelId: CHANNEL_ID,
+    chatId: 'C0AAAAAAA',
+    conversationKey: 'slack:C0AAAAAAA:100.1',
+    threadTs: '100.1',
+    asChannelKey: MIRA_KEY,
+  };
+  assert.deepEqual(parseDeliveryRef(migrated), {
+    chatId: 'C0AAAAAAA',
+    chatKey: 'slack:C0AAAAAAA:100.1',
+    threadTs: '100.1',
+    asChannelKey: MIRA_KEY,
+  });
+  const a = apps();
+  await a.send(migrated, { text: 'Erinnerung.', speaker: MIRA });
+  assert.deepEqual(a.mira.calls, [{ kind: 'post', target: 'C0AAAAAAA', text: 'Erinnerung.', threadTs: '100.1' }]);
+  // A ref written now carries `chatKey`, and it wins over a leftover old key.
+  assert.equal(parseDeliveryRef({ ...migrated, chatKey: 'slack:C0AAAAAAA' })?.chatKey, 'slack:C0AAAAAAA');
+  // A reference that was not migrated names no chat any more: nothing is guessed.
+  assert.equal(parseDeliveryRef({ kind: 'channel', channelId: CHANNEL_ID, conversationId: 'C0AAAAAAA' }), undefined);
 });

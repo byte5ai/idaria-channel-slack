@@ -37,13 +37,15 @@ compat:
   # The kernel that ships agent channel identities (plugin-api 1.79.0, S7):
   # registerAgentIdentityProvider, asChannelKey per bot, agent_own_bot, the
   # proactive send's speaker and disposer, RoutineTurnInput.conductorBinding.
-  # 0.5.0 raises it to 1.82.0: the conversation provider implements `react`
+  # 0.5.0 raises it to 1.82.0: the chat provider implements `react`
   # (plugin-api 1.82.0, channel-sdk 0.3.9; byte5ai/idaria#2151).
   # 0.7.0 raises it to 1.87.0: typed replies to answer elements use the
   # channel-sdk 0.3.13 PendingInteractiveStore (round G4, criterion 30).
   # Lower bound = exact @idaria/plugin-api devDependency (ADR 0405 §8); 1.120.0 is
-  # the first version on npm. (Earlier lower bound: 1.87.0.)
-  core: ">=1.120.0 <2.0"
+  # the first version on npm. (Earlier lower bound: 1.87.0.) The next release
+  # raises it to 2.0.0, the kernel that renamed its code names to the glossary
+  # (byte5ai/idaria#2978): chatId, chatDelivery, ChatSendProvider.
+  core: ">=2.0.0 <3.0"
   node: ">=20"
 
 depends_on: []
@@ -289,7 +291,7 @@ permissions:
 # `STANDALONE_LEGACY_SERVICE_GRANTS_2026_08_20`.
 #
 # `requires:` — `chatAgent@^1` is the ChatAgentBundle the agent runtime publishes
-# (`resolveChatAgent` throws "orchestrator unavailable" when absent), and
+# (`resolveChatAgent` throws "agent runtime unavailable" when absent), and
 # `@idaria/orchestrator` declares `provides: chatAgent@1`, so the capability
 # resolver resolves the edge and orders the agent runtime first.
 #

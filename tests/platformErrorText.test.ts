@@ -68,9 +68,9 @@ test('sends, lookups and reactions carry no Slack text; the log does', async () 
       (line) => void logs.push(line),
     );
     const outcomes = [
-      await providers.conversation.sendToConversation('C1', { text: 'x' }),
+      await providers.chat.sendToChat('C1', { text: 'x' }),
       await providers.targeted.sendToUser({ principalId: 'user:anna@example.com' }, { text: 'x' }),
-      await providers.conversation.react!('C1', '1.1', 'acknowledge', { asChannelKey: 'slack-bot:u1' }),
+      await providers.chat.react!('C1', '1.1', 'acknowledge', { asChannelKey: 'slack-bot:u1' }),
     ];
     for (const out of outcomes) {
       assert.equal(out.outcome, 'unreachable', error);

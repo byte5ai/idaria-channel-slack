@@ -149,8 +149,8 @@ export function buildIncomingTurn(
   };
   return {
     channelId,
-    conversationId: event.channel,
-    conversationType: isDm ? 'direct' : 'group',
+    chatId: event.channel,
+    chatType: isDm ? 'direct' : 'group',
     userRef: {
       kind: 'slack-user',
       id: event.user ?? event.channel,

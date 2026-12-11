@@ -1,7 +1,7 @@
 import type {
   ChannelUserRef,
-  ConversationMembershipEvent,
-  ConversationMessageEvent,
+  ChatMembershipEvent,
+  ChatMessageEvent,
 } from '@idaria/channel-sdk';
 
 import { stripMention } from './inbound.js';
@@ -63,20 +63,20 @@ export interface SlackMembershipEvent {
   event_ts?: string;
 }
 
-export interface ConversationEventsDeps {
+export interface ChatEventsDeps {
   /** The emitting channel plugin's catalog id. */
   channelId: string;
   /** This app's bot member id (empty before `init`). */
   selfUserId: () => string;
   /** This app's routing key `slack-bot:<member id>`. */
   channelKey: () => string | undefined;
-  emitMessage?: (event: ConversationMessageEvent) => void;
-  emitMembership?: (event: ConversationMembershipEvent) => void;
-  deliveryOf?: (conversationId: string, channelKey: string) => 'all' | 'addressed' | 'none';
+  emitMessage?: (event: ChatMessageEvent) => void;
+  emitMembership?: (event: ChatMembershipEvent) => void;
+  deliveryOf?: (chatId: string, channelKey: string) => 'all' | 'addressed' | 'none';
   /** A member list changed: forget any cached roster of the conversation. */
-  onMembershipChanged?: (conversationId: string) => void;
+  onMembershipChanged?: (chatId: string) => void;
   /** DM policy and allowlist, the same as for new messages. */
-  admits: (conversationId: string, userId: string | undefined) => boolean;
+  admits: (chatId: string, userId: string | undefined) => boolean;
   /** The member's profile (`users.info`, cached): e-mail, display name, whether it is an app. Never throws. */
   memberOf: (userId: string) => Promise<SlackMemberProfile>;
   log: (message: string, context?: Record<string, unknown>) => void;
@@ -98,7 +98,7 @@ export const BOT_PRESENT_REEMIT_MS = 12 * 60 * 60 * 1000;
 const SLACK_USER = 'slack-user' as const;
 
 /** A Slack DM id starts with `D`; every other conversation is a group. */
-export function conversationTypeOf(channelId: string): 'direct' | 'group' {
+export function chatTypeOf(channelId: string): 'direct' | 'group' {
   return channelId.startsWith('D') ? 'direct' : 'group';
 }
 
@@ -138,7 +138,7 @@ export function mentionsUser(text: string | undefined, userId: string): boolean 
  * throws: a moderated chat must not lose its turn path because one
  * record could not be built. Starts no turn.
  */
-export class SlackConversationEvents {
+export class SlackChatEvents {
   private readonly revisions = new Map<string, number>();
   /** `${channel}:${ts}` → `edited.ts` and text of the last revision emitted. */
   private readonly lastEdits = new Map<string, string>();
@@ -146,7 +146,7 @@ export class SlackConversationEvents {
   private readonly presentAt = new Map<string, number>();
   private readonly now: () => number;
 
-  constructor(private readonly deps: ConversationEventsDeps) {
+  constructor(private readonly deps: ChatEventsDeps) {
     this.now = deps.now ?? Date.now;
   }
 
@@ -253,7 +253,7 @@ export class SlackConversationEvents {
       ...(profile.displayName ? { displayName: profile.displayName } : {}),
       ...(profile.email ? { email: profile.email } : {}),
     };
-    const membershipEvent: ConversationMembershipEvent = {
+    const membershipEvent: ChatMembershipEvent = {
       ...this.membershipBase(event, channel, member),
       kind: joined ? 'members_added' : 'members_removed',
     };
@@ -264,8 +264,8 @@ export class SlackConversationEvents {
     return {
       channelId: this.deps.channelId,
       channelType: 'slack',
-      conversationId: channel,
-      conversationType: conversationTypeOf(channel),
+      chatId: channel,
+      chatType: chatTypeOf(channel),
       members: [member],
       occurredAt: slackTsToIso(event.event_ts),
     } as const;
@@ -277,21 +277,21 @@ export class SlackConversationEvents {
    * conversation every {@link BOT_PRESENT_REEMIT_MS} (the kernel forgets it
    * after 24 h); the sender is `addedBy`, best-effort.
    */
-  present(conversationId: string, senderId: string): void {
-    if (!this.deps.emitMembership || conversationTypeOf(conversationId) !== 'group') return;
+  present(chatId: string, senderId: string): void {
+    if (!this.deps.emitMembership || chatTypeOf(chatId) !== 'group') return;
     const self = this.deps.selfUserId();
     if (!self) return;
     const now = this.now();
-    const last = this.presentAt.get(conversationId);
+    const last = this.presentAt.get(chatId);
     if (last !== undefined && now - last < BOT_PRESENT_REEMIT_MS) return;
     if (this.presentAt.size >= PRESENT_MAX) this.presentAt.clear();
-    this.presentAt.set(conversationId, now);
-    const event: ConversationMembershipEvent = {
+    this.presentAt.set(chatId, now);
+    const event: ChatMembershipEvent = {
       kind: 'bot_present',
       channelId: this.deps.channelId,
       channelType: 'slack',
-      conversationId,
-      conversationType: 'group',
+      chatId,
+      chatType: 'group',
       members: [{ kind: SLACK_USER, id: self }],
       addedBy: { kind: SLACK_USER, id: senderId },
       occurredAt: new Date(now).toISOString(),
@@ -300,16 +300,16 @@ export class SlackConversationEvents {
   }
 
   private async emit(
-    conversationId: string,
+    chatId: string,
     authorId: string,
-    record: Pick<ConversationMessageEvent, 'messageId' | 'revision' | 'kind' | 'occurredAt'> &
-      Partial<Pick<ConversationMessageEvent, 'text' | 'replyToMessageId' | 'addressedToBot' | 'reaction'>>,
+    record: Pick<ChatMessageEvent, 'messageId' | 'revision' | 'kind' | 'occurredAt'> &
+      Partial<Pick<ChatMessageEvent, 'text' | 'replyToMessageId' | 'addressedToBot' | 'reaction'>>,
     teamId: string | undefined,
   ): Promise<void> {
     const { emitMessage, deliveryOf } = this.deps;
     const channelKey = this.deps.channelKey();
-    if (!emitMessage || !channelKey || !this.deps.admits(conversationId, authorId)) return;
-    if (deliveryOf?.(conversationId, channelKey) === 'none') return;
+    if (!emitMessage || !channelKey || !this.deps.admits(chatId, authorId)) return;
+    if (deliveryOf?.(chatId, channelKey) === 'none') return;
     try {
       const profile = await this.deps.memberOf(authorId);
       // Another app (a poll bot, a workflow) is no person: its reaction or edit never counts.
@@ -318,8 +318,8 @@ export class SlackConversationEvents {
       emitMessage({
         channelId: this.deps.channelId,
         channelType: 'slack',
-        conversationId,
-        conversationType: conversationTypeOf(conversationId),
+        chatId,
+        chatType: chatTypeOf(chatId),
         receivedByChannelKey: channelKey,
         author: { kind: SLACK_USER, id: authorId, ...(email ? { email } : {}) },
         ...(teamId ? { tenantId: teamId } : {}),

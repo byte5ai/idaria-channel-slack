@@ -24,9 +24,9 @@ export interface SlackSink {
 
 /** Where one message goes, and which chat its speaker history belongs to. */
 export interface DeliveryTarget {
-  readonly conversationId: string;
+  readonly chatId: string;
   /** Session scope: the unit INV-4 reasons about ("several agents spoke here"). */
-  readonly conversationKey: string;
+  readonly chatKey: string;
   readonly threadTs?: string;
   /** Slash commands: reply here (ephemeral) instead of posting. */
   readonly responseUrl?: string;
@@ -81,8 +81,8 @@ export class SlackOutbox {
    * last answer of this chat showed as numbered text; else the text
    * unchanged (spec 2042 §6 criterion 30).
    */
-  resolveTypedReply(conversationKey: string, text: string): string {
-    return resolveTypedInteractiveReply(this.pendingInteractives, conversationKey, text).text;
+  resolveTypedReply(chatKey: string, text: string): string {
+    return resolveTypedInteractiveReply(this.pendingInteractives, chatKey, text).text;
   }
 
   /** Render and send one answer. Returns false when there was nothing to say. */
@@ -97,18 +97,18 @@ export class SlackOutbox {
   async deliverMessage(answer: SemanticAnswer, target: DeliveryTarget): Promise<{ sent: boolean; messageId?: string }> {
     const text = renderSlackAnswer(answer, {
       nativeIdentity: this.nativeIdentity,
-      conversationKey: target.conversationKey,
+      chatKey: target.chatKey,
       speakerHistory: this.speakerHistory,
       pendingInteractives: this.pendingInteractives,
     });
     if (text.length === 0) return { sent: false };
     let messageId: string | undefined;
     if (target.responseUrl && target.followUp && target.commandUserId) {
-      await this.sink.sendEphemeral(target.conversationId, target.commandUserId, text);
+      await this.sink.sendEphemeral(target.chatId, target.commandUserId, text);
     } else if (target.responseUrl && !target.followUp) {
       await this.sink.replyToCommand(target.responseUrl, text);
     } else {
-      messageId = await this.sink.sendText(target.conversationId, text, target.threadTs);
+      messageId = await this.sink.sendText(target.chatId, text, target.threadTs);
     }
     return { sent: true, ...(messageId ? { messageId } : {}) };
   }

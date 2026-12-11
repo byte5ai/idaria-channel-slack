@@ -19,7 +19,7 @@ export interface SlackReadinessSource {
   refreshScopes?(): Promise<readonly string[] | undefined>;
   /** The DM policy and allowlist the app applies to every inbound event. Absent: admits everything. */
   readonly policy?: Pick<AccessPolicy, 'allowDms' | 'allowlist'>;
-  conversationInfo(conversationId: string): Promise<SlackConversationInfo>;
+  conversationInfo(chatId: string): Promise<SlackConversationInfo>;
 }
 
 function scopesOf(source: SlackReadinessSource): Promise<readonly string[] | undefined> {
@@ -27,29 +27,29 @@ function scopesOf(source: SlackReadinessSource): Promise<readonly string[] | und
 }
 
 /** A direct message (1:1 DM)? */
-function isDirect(conversationId: string, info: Pick<SlackConversationInfo, 'isIm'>): boolean {
-  return info.isIm || conversationId.startsWith('D');
+function isDirect(chatId: string, info: Pick<SlackConversationInfo, 'isIm'>): boolean {
+  return info.isIm || chatId.startsWith('D');
 }
 
 /**
  * What the app's own access policy drops of this conversation, the same gate
  * `SlackChannel` applies before anything reaches the kernel: DMs switched off
- * (nothing arrives: `unsupported_conversation`), or an allowlist without this
+ * (nothing arrives: `unsupported_chat`), or an allowlist without this
  * conversation (only allowlisted members' messages arrive: `consent_missing`).
  */
 export function policyIssueFor(
-  conversationId: string,
+  chatId: string,
   info: Pick<SlackConversationInfo, 'isIm'>,
   policy: Pick<AccessPolicy, 'allowDms' | 'allowlist'> | undefined,
 ): ChannelReadinessIssue | undefined {
   if (!policy) return undefined;
-  if (isDirect(conversationId, info) && !policy.allowDms) {
+  if (isDirect(chatId, info) && !policy.allowDms) {
     return {
-      code: 'unsupported_conversation',
+      code: 'unsupported_chat',
       message: 'direct messages are switched off in the Slack channel settings (allow DMs), so nothing of this conversation reaches idaria',
     };
   }
-  if (policy.allowlist.size > 0 && !policy.allowlist.has(conversationId)) {
+  if (policy.allowlist.size > 0 && !policy.allowlist.has(chatId)) {
     return {
       code: 'consent_missing',
       message: 'the Slack channel allowlist does not list this conversation, so only messages of allowlisted members reach idaria: add the conversation id to the allowlist',
@@ -59,10 +59,10 @@ export function policyIssueFor(
 }
 
 /** The bot scope that lets an app read every message of a conversation kind. */
-export function historyScopeFor(conversationId: string, info: SlackConversationInfo): string {
-  if (info.isIm || conversationId.startsWith('D')) return 'im:history';
+export function historyScopeFor(chatId: string, info: SlackConversationInfo): string {
+  if (info.isIm || chatId.startsWith('D')) return 'im:history';
   if (info.isMpim) return 'mpim:history';
-  if (info.isPrivate || conversationId.startsWith('G')) return 'groups:history';
+  if (info.isPrivate || chatId.startsWith('G')) return 'groups:history';
   return 'channels:history';
 }
 
@@ -118,9 +118,9 @@ export function createSlackReadinessProvider(
 ): ChannelReadinessProvider {
   return {
     channelType: SLACK_CHANNEL_TYPE,
-    async check(conversationId, opts) {
-      const id = conversationId.trim();
-      if (!id) return notReady('unsupported_conversation', 'no conversation id');
+    async check(chatId, opts) {
+      const id = chatId.trim();
+      if (!id) return notReady('unsupported_chat', 'no conversation id');
       const source = sourceFor(opts.asChannelKey.trim().toLowerCase());
       if (!source) return notReady('no_identity', `no Slack app of this installation runs as '${opts.asChannelKey}'`);
       let info: SlackConversationInfo;
@@ -182,8 +182,8 @@ export function createSlackMeetingSource(
 ): MeetingSourceProvider {
   return {
     channelType: SLACK_CHANNEL_TYPE,
-    async snapshot(conversationId, opts): Promise<SessionCapabilitySnapshot | undefined> {
-      const id = conversationId.trim();
+    async snapshot(chatId, opts): Promise<SessionCapabilitySnapshot | undefined> {
+      const id = chatId.trim();
       const source = sourceFor(opts.asChannelKey?.trim().toLowerCase());
       if (!id || !source) return undefined;
       const scopes = await scopesOf(source).catch(() => source.grantedScopes);
@@ -191,7 +191,7 @@ export function createSlackMeetingSource(
       if (scopes?.includes(REACTIONS_READ_SCOPE)) inputs.push('reactions');
       return {
         channelType: SLACK_CHANNEL_TYPE,
-        conversationId: id,
+        chatId: id,
         ...(opts.sessionRef !== undefined ? { sessionRef: opts.sessionRef } : {}),
         modality: 'chat',
         inputs,

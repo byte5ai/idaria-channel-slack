@@ -5,7 +5,7 @@ import { parseCardReply, renderCardAsText, type ChatAgent, type QuestionCard } f
 
 import { SlackOutbox } from '../src/outbox.js';
 import {
-  SLACK_CONVERSATION_CAPABILITIES,
+  SLACK_CHAT_CAPABILITIES,
   SLACK_SEND_CAPABILITIES,
   createSlackSendProviders,
   proactiveText,
@@ -55,20 +55,20 @@ function setup(users: { userIdByEmail(email: string): Promise<string | undefined
   return { sink, providers, reactor: bot.reactions };
 }
 
-test('the providers declare mentions and the named identity: no poll, no card; the conversation provider reacts', () => {
+test('the providers declare mentions and the named identity: no poll, no card; the chat provider reacts', () => {
   const { providers } = setup();
   assert.deepEqual(providers.targeted.supports, { mentions: true, asChannelKey: true });
   assert.equal(providers.targeted.supports, SLACK_SEND_CAPABILITIES);
-  assert.deepEqual(providers.conversation.supports, { mentions: true, asChannelKey: true, reactions: true });
-  assert.equal(providers.conversation.supports, SLACK_CONVERSATION_CAPABILITIES);
-  assert.equal(typeof providers.conversation.react, 'function');
+  assert.deepEqual(providers.chat.supports, { mentions: true, asChannelKey: true, reactions: true });
+  assert.equal(providers.chat.supports, SLACK_CHAT_CAPABILITIES);
+  assert.equal(typeof providers.chat.react, 'function');
   assert.equal(providers.targeted.channelType, 'slack');
-  assert.equal(providers.conversation.channelType, 'slack');
+  assert.equal(providers.chat.channelType, 'slack');
 });
 
 test('a conversation post goes into the channel as plain system text through the outbox', async () => {
   const { sink, providers } = setup();
-  const out = await providers.conversation.sendToConversation('C9', { text: 'Erinnerung: Review heute.' });
+  const out = await providers.chat.sendToChat('C9', { text: 'Erinnerung: Review heute.' });
   assert.deepEqual(out, { outcome: 'delivered', messageId: '1.000100' }, 'the Slack ts, what a reply points at');
   assert.deepEqual(sink.calls, [{ kind: 'post', target: 'C9', text: 'Erinnerung: Review heute.' }]);
 });
@@ -86,7 +86,7 @@ test('a mention of a Slack member becomes a Slack mention, a foreign user stays 
 
 test('attachments ride along as plain links', async () => {
   const { sink, providers } = setup();
-  await providers.conversation.sendToConversation('C9', {
+  await providers.chat.sendToChat('C9', {
     text: 'Bericht',
     attachments: [{ url: 'https://example.com/r.pdf', altText: 'Report' }] as never,
   });
@@ -95,10 +95,10 @@ test('attachments ride along as plain links', async () => {
 
 test('a send as its own key goes out; one for an app that does not run here is refused, never posted under another', async () => {
   const own = setup();
-  const delivered = await own.providers.conversation.sendToConversation('C9', { text: 'x' }, { asChannelKey: 'SLACK-BOT:UBOT' });
+  const delivered = await own.providers.chat.sendToChat('C9', { text: 'x' }, { asChannelKey: 'SLACK-BOT:UBOT' });
   assert.equal(delivered.outcome, 'delivered');
   const { sink, providers } = setup();
-  const conv = await providers.conversation.sendToConversation('C9', { text: 'x' }, { asChannelKey: 'slack:T1:B1' });
+  const conv = await providers.chat.sendToChat('C9', { text: 'x' }, { asChannelKey: 'slack:T1:B1' });
   const dm = await providers.targeted.sendToUser({ principalId: 'user:slack-user:u1' }, { text: 'x' }, { asChannelKey: 'slack:T1:B1' });
   assert.equal(conv.outcome, 'unreachable');
   assert.equal(dm.outcome, 'unreachable');
@@ -108,8 +108,8 @@ test('a send as its own key goes out; one for an app that does not run here is r
 test('a poll or a question card is refused with channel_error and nothing is posted (sender falls back to a plain-text ballot)', async () => {
   const { sink, providers } = setup();
   const poll = { pollId: 'p', question: 'Q?', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] };
-  const a = await providers.conversation.sendToConversation('C9', { text: 'Q?', poll });
-  const b = await providers.conversation.sendToConversation('C9', { text: 'Q?', card: BALLOT });
+  const a = await providers.chat.sendToChat('C9', { text: 'Q?', poll });
+  const b = await providers.chat.sendToChat('C9', { text: 'Q?', card: BALLOT });
   for (const out of [a, b]) {
     assert.equal(out.outcome, 'unreachable');
     assert.equal(out.outcome === 'unreachable' && out.code, 'channel_error');
@@ -153,7 +153,7 @@ test('a Slack API failure while posting is returned as unreachable', async () =>
   };
   const bot = { outbox: new SlackOutbox(failing), users: { userIdByEmail: async () => undefined } };
   const providers = createSlackSendProviders(() => bot);
-  const out = await providers.conversation.sendToConversation('C9', { text: 'x' });
+  const out = await providers.chat.sendToChat('C9', { text: 'x' });
   assert.equal(out.outcome === 'unreachable' && out.code, 'not_permitted');
 });
 
@@ -162,7 +162,7 @@ test('criterion 30: a ballot posted as text is answered by a typed reply that pa
   const { sink, providers } = setup();
   const question = BALLOT.questions[0]!;
   const ballotText = renderCardAsText(BALLOT);
-  const out = await providers.conversation.sendToConversation('C1', { text: ballotText });
+  const out = await providers.chat.sendToChat('C1', { text: ballotText });
   assert.equal(out.outcome, 'delivered');
   assert.match(sink.calls[0]?.text ?? '', /1\) Montag 10 Uhr\n2\) Dienstag 14 Uhr/);
 
@@ -198,7 +198,7 @@ test('criterion 30: a contribution typed in plain text reaches the agent as it w
 // Spec 2043 §5.14: the moderator acknowledges a contribution with a thumbs-up instead of an echo.
 test('react: a thumbs-up (`+1`) on the message ts of the channel, as the named app, nothing posted', async () => {
   const { sink, providers, reactor } = setup();
-  const out = await providers.conversation.react?.('C9', '1701.000200', 'acknowledge', { asChannelKey: 'SLACK-BOT:UBOT' });
+  const out = await providers.chat.react?.('C9', '1701.000200', 'acknowledge', { asChannelKey: 'SLACK-BOT:UBOT' });
   assert.deepEqual(out, { outcome: 'reacted' });
   assert.deepEqual(reactor.calls, [{ channel: 'C9', timestamp: '1701.000200', name: '+1' }]);
   assert.equal(sink.calls.length, 0);
@@ -213,7 +213,7 @@ test('react: each app reacts as itself; an unknown or missing key is refused, ne
     [AGENT_KEY, { outbox: new SlackOutbox(new RecordingSink(), undefined, true), users, reactions: agent }],
   ]);
   const providers = createSlackSendProviders((key) => (key === undefined ? bots.get(OWN_KEY) : bots.get(key)));
-  const react = providers.conversation.react!;
+  const react = providers.chat.react!;
   assert.deepEqual(await react('C1', '1.1', 'acknowledge', { asChannelKey: AGENT_KEY }), { outcome: 'reacted' });
   assert.equal(agent.calls.length, 1);
   assert.equal(own.calls.length, 0);
@@ -232,14 +232,14 @@ test('react: each app reacts as itself; an unknown or missing key is refused, ne
 test('react: already_reacted is the goal reached', async () => {
   const reactions = new RecordingReactor('already_reacted');
   const providers = createSlackSendProviders(() => ({ outbox: new SlackOutbox(new RecordingSink()), users: { userIdByEmail: async () => undefined }, reactions }));
-  assert.deepEqual(await providers.conversation.react?.('C1', '1.1', 'acknowledge', { asChannelKey: OWN_KEY }), { outcome: 'reacted' });
+  assert.deepEqual(await providers.chat.react?.('C1', '1.1', 'acknowledge', { asChannelKey: OWN_KEY }), { outcome: 'reacted' });
 });
 
 test('react: Slack errors are returned with a fixed sentence, never thrown', async () => {
   const codeFor = async (error: string): Promise<{ code: string; message: string } | undefined> => {
     const reactions = new RecordingReactor(error);
     const providers = createSlackSendProviders(() => ({ outbox: new SlackOutbox(new RecordingSink()), users: { userIdByEmail: async () => undefined }, reactions }));
-    const out = await providers.conversation.react!('C1', '1.1', 'acknowledge', { asChannelKey: OWN_KEY });
+    const out = await providers.chat.react!('C1', '1.1', 'acknowledge', { asChannelKey: OWN_KEY });
     return out.outcome === 'unreachable' ? { code: out.code, message: out.message } : undefined;
   };
   assert.deepEqual(await codeFor('message_not_found'), {
@@ -257,14 +257,14 @@ test('react: Slack errors are returned with a fixed sentence, never thrown', asy
     users: { userIdByEmail: async () => undefined },
     reactions: { addReaction: async () => { throw new Error('socket hang up'); } },
   }));
-  assert.deepEqual(await providers.conversation.react!('C1', '1.1', 'acknowledge', { asChannelKey: OWN_KEY }), {
+  assert.deepEqual(await providers.chat.react!('C1', '1.1', 'acknowledge', { asChannelKey: OWN_KEY }), {
     outcome: 'unreachable', code: 'channel_error', message: 'Slack did not accept the reaction. (code reaction_failed)',
   });
 });
 
 test('react: an unknown reaction or a missing message address is refused without calling Slack', async () => {
   const { providers, reactor } = setup();
-  const react = providers.conversation.react!;
+  const react = providers.chat.react!;
   const outs = [
     await react('C1', '1.1', 'party' as never, { asChannelKey: OWN_KEY }),
     await react('C1', '1.1', 'toString' as never, { asChannelKey: OWN_KEY }),
@@ -279,6 +279,6 @@ test('react addresses the message the inbound event reported: channel id + ts', 
   const { providers, reactor } = setup();
   const ev = { type: 'message', channel: 'C42', user: 'U1', text: 'Mein Beitrag', ts: '1701.000300', channel_type: 'channel' } as const;
   const turn = buildIncomingTurn('slack-1', ev, ev.text, 'T1');
-  await providers.conversation.react!(turn.conversationId, ev.ts, 'acknowledge', { asChannelKey: OWN_KEY });
+  await providers.chat.react!(turn.chatId, ev.ts, 'acknowledge', { asChannelKey: OWN_KEY });
   assert.deepEqual(reactor.calls, [{ channel: 'C42', timestamp: '1701.000300', name: '+1' }]);
 });

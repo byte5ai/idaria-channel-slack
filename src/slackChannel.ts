@@ -2,18 +2,18 @@ import { LogLevel } from '@slack/logger';
 import { WebClient } from '@slack/web-api';
 import type { SlackDirectoryUser } from './slackPeopleDirectory.js';
 
-import type { ConversationMembershipEvent, ConversationMessageEvent, IncomingTurn } from '@idaria/channel-sdk';
+import type { ChatMembershipEvent, ChatMessageEvent, IncomingTurn } from '@idaria/channel-sdk';
 
 import {
-  conversationTypeOf,
+  chatTypeOf,
   isTombstone,
   mentionsUser,
-  SlackConversationEvents,
+  SlackChatEvents,
   type SlackMembershipEvent,
   type SlackMessageChangedEvent,
   type SlackMessageDeletedEvent,
   type SlackReactionEvent,
-} from './conversationEvents.js';
+} from './chatEvents.js';
 import { HUMAN_MESSAGE_SUBTYPES, type SlackEventTarget } from './eventRouter.js';
 
 import {
@@ -50,24 +50,24 @@ export interface SlackChannelDeps {
   policy: AccessPolicy;
   onMessage: (turn: IncomingTurn) => Promise<void>;
   /**
-   * Tells the kernel about an inbound message (`core.emitConversationMessage`,
+   * Tells the kernel about an inbound message (`core.emitChatMessage`,
    * feature-detected: absent on an older kernel, then nothing is emitted). The
    * kernel stores it only for a subscribed conversation and drops it otherwise.
    */
-  emitMessage?: (event: ConversationMessageEvent) => void;
+  emitMessage?: (event: ChatMessageEvent) => void;
   /**
-   * `core.reportConversationMessage`: like `emitMessage`, but says whether the
+   * `core.reportChatMessage`: like `emitMessage`, but says whether the
    * kernel took the message as the typed answer to an open question
    * (`answeredCard`); then the message starts no turn. Absent on an older
    * kernel: `emitMessage` and the turn run as before.
    */
-  reportMessage?: (event: ConversationMessageEvent) => Promise<{ answeredCard: boolean }>;
-  /** `core.conversationDelivery`: what the bot identity is handed of a conversation. Absent: emit. */
-  deliveryOf?: (conversationId: string, channelKey: string) => 'all' | 'addressed' | 'none';
-  /** `core.emitConversationEvent`: members joining and leaving, the bot added or present. Absent: nothing emitted. */
-  emitMembership?: (event: ConversationMembershipEvent) => void;
+  reportMessage?: (event: ChatMessageEvent) => Promise<{ answeredCard: boolean }>;
+  /** `core.chatDelivery`: what the bot identity is handed of a conversation. Absent: emit. */
+  deliveryOf?: (chatId: string, channelKey: string) => 'all' | 'addressed' | 'none';
+  /** `core.emitChatEvent`: members joining and leaving, the bot added or present. Absent: nothing emitted. */
+  emitMembership?: (event: ChatMembershipEvent) => void;
   /** A conversation's members changed: drop its cached roster. */
-  onMembershipChanged?: (conversationId: string) => void;
+  onMembershipChanged?: (chatId: string) => void;
   /** Injected for tests (scope refresh, `bot_present` interval, profile cache). */
   now?: () => number;
 }
@@ -131,7 +131,7 @@ const MEMBERS_PAGE_SIZE = 200;
  * command), so the filtering, loop-guard and reply path are identical
  * regardless of how the event arrived. The channel sends no receipt reaction:
  * an undeclared decoration (spec 2042 §5.14); the only reaction is the one the
- * kernel asks for through the conversation provider ({@link addReaction}); Slack has no typing indicator
+ * kernel asks for through the chat provider ({@link addReaction}); Slack has no typing indicator
  * for a bot outside its AI-assistant surface, so there is nothing to show
  * while the answer is being prepared.
  */
@@ -146,7 +146,7 @@ export class SlackChannel implements SlackSink, SlackReactor, SlackEventTarget {
   private scopesReadAt = 0;
   private scopesRefresh: Promise<readonly string[] | undefined> | undefined;
   private readonly now: () => number;
-  private readonly events: SlackConversationEvents;
+  private readonly events: SlackChatEvents;
   private readonly profiles: SlackProfileCache;
   /** Per conversation, events are handled in arrival order (a created before its edit). */
   private readonly serial = new KeyedSerialQueue();
@@ -174,7 +174,7 @@ export class SlackChannel implements SlackSink, SlackReactor, SlackEventTarget {
       log: (message, context) => deps.log('warn', message, context),
       now: this.now,
     });
-    this.events = new SlackConversationEvents({
+    this.events = new SlackChatEvents({
       channelId: deps.channelId,
       selfUserId: () => this.botUserId,
       channelKey: () => this.channelKey(),
@@ -182,7 +182,7 @@ export class SlackChannel implements SlackSink, SlackReactor, SlackEventTarget {
       ...(deps.emitMembership ? { emitMembership: deps.emitMembership } : {}),
       ...(deps.deliveryOf ? { deliveryOf: deps.deliveryOf } : {}),
       ...(deps.onMembershipChanged ? { onMembershipChanged: deps.onMembershipChanged } : {}),
-      admits: (conversationId, userId) => this.admits(conversationId, userId),
+      admits: (chatId, userId) => this.admits(chatId, userId),
       memberOf: (userId) => this.senderProfile(userId),
       log: (message, context) => deps.log('warn', message, context),
       now: this.now,
@@ -434,10 +434,10 @@ export class SlackChannel implements SlackSink, SlackReactor, SlackEventTarget {
   }
 
   /** The DM policy and allowlist for an event that is no new message. */
-  private admits(conversationId: string, userId: string | undefined): boolean {
-    if (conversationTypeOf(conversationId) === 'direct' && !this.deps.policy.allowDms) return false;
+  private admits(chatId: string, userId: string | undefined): boolean {
+    if (chatTypeOf(chatId) === 'direct' && !this.deps.policy.allowDms) return false;
     const { allowlist } = this.deps.policy;
-    return allowlist.size === 0 || allowlist.has(conversationId) || (userId !== undefined && allowlist.has(userId));
+    return allowlist.size === 0 || allowlist.has(chatId) || (userId !== undefined && allowlist.has(userId));
   }
 
   /** Slack retries deliveries: `true` the first time a key is seen. */
@@ -483,11 +483,11 @@ export class SlackChannel implements SlackSink, SlackReactor, SlackEventTarget {
       const profile = deliveryOf ? await this.senderProfile(event.user) : {};
       const mentionsBot = event.type === 'app_mention' || mentionsUser(raw, this.botUserId);
       const occurredAt = new Date(Number.parseFloat(event.ts) * 1000);
-      const message: ConversationMessageEvent = {
+      const message: ChatMessageEvent = {
         channelId: this.deps.channelId,
         channelType: 'slack',
-        conversationId: event.channel,
-        conversationType: isDm ? 'direct' : 'group',
+        chatId: event.channel,
+        chatType: isDm ? 'direct' : 'group',
         receivedByChannelKey,
         messageId: event.ts,
         revision: 0,
@@ -517,13 +517,13 @@ export class SlackChannel implements SlackSink, SlackReactor, SlackEventTarget {
   /** The kernel's verdict within {@link REPORT_TIMEOUT_MS}; unknown (late, failed) is `false`. */
   private async verdict(
     report: NonNullable<SlackChannelDeps['reportMessage']>,
-    message: ConversationMessageEvent,
+    message: ChatMessageEvent,
   ): Promise<boolean> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const timeout = new Promise<{ answeredCard: false }>((resolve) => {
         timer = setTimeout(() => {
-          this.deps.log('warn', 'Slack message report timed out: the turn runs as usual', { channel: message.conversationId });
+          this.deps.log('warn', 'Slack message report timed out: the turn runs as usual', { channel: message.chatId });
           resolve({ answeredCard: false });
         }, REPORT_TIMEOUT_MS);
       });
@@ -691,8 +691,8 @@ export class SlackChannel implements SlackSink, SlackReactor, SlackEventTarget {
    * API error (with `data.error`) so the readiness check can say why. Probe
    * client: no retries, short timeout.
    */
-  async conversationInfo(conversationId: string): Promise<SlackConversationInfo> {
-    const info = await this.probe.conversations.info({ channel: conversationId });
+  async conversationInfo(chatId: string): Promise<SlackConversationInfo> {
+    const info = await this.probe.conversations.info({ channel: chatId });
     const c = info.channel;
     return {
       isMember: c?.is_member === true,
@@ -704,9 +704,9 @@ export class SlackChannel implements SlackSink, SlackReactor, SlackEventTarget {
   }
 
   /** Is this bot a member of the conversation? For "who can be heard here". */
-  async isMemberOf(conversationId: string): Promise<boolean> {
+  async isMemberOf(chatId: string): Promise<boolean> {
     try {
-      const info = await this.probe.conversations.info({ channel: conversationId });
+      const info = await this.probe.conversations.info({ channel: chatId });
       return info.channel?.is_member === true || info.channel?.is_im === true;
     } catch {
       return false;

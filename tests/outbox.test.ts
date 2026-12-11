@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { SlackOutbox, systemAnswer } from '../src/outbox.js';
 import { MIRA, RecordingSink, answer } from './helpers.js';
 
-const target = { conversationId: 'C1', conversationKey: 'slack:C1:1' };
+const target = { chatId: 'C1', chatKey: 'slack:C1:1' };
 
 test('an answer is posted into the conversation, threaded where given', async () => {
   const sink = new RecordingSink();

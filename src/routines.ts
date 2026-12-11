@@ -30,9 +30,9 @@ export interface SlackDeliveryRef {
   readonly kind: 'channel';
   readonly channelId: string;
   /** The Slack conversation (channel, DM) the turn came from. */
-  readonly conversationId: string;
+  readonly chatId: string;
   /** The session scope (speaker history: who spoke here before). */
-  readonly conversationKey: string;
+  readonly chatKey: string;
   readonly threadTs?: string;
   /** The agent's own app the conversation runs through; absent = the installation's app. */
   readonly asChannelKey?: string;
@@ -40,8 +40,8 @@ export interface SlackDeliveryRef {
 
 export interface SlackRoutineTurnInfo {
   readonly userId: string;
-  readonly conversationId: string;
-  readonly conversationKey: string;
+  readonly chatId: string;
+  readonly chatKey: string;
   readonly threadTs?: string;
 }
 
@@ -53,19 +53,19 @@ export function createSlackRoutineTurn(
   channelId: string,
   asChannelKey: () => string | undefined,
 ): SlackRoutineTurn {
-  return ({ userId, conversationId, conversationKey, threadTs }) => {
+  return ({ userId, chatId, chatKey, threadTs }) => {
     const key = asChannelKey();
-    const conversationRef: SlackDeliveryRef = {
+    const chatRef: SlackDeliveryRef = {
       kind: 'channel',
       channelId,
-      conversationId,
-      conversationKey,
+      chatId,
+      chatKey,
       ...(threadTs ? { threadTs } : {}),
       ...(key ? { asChannelKey: key } : {}),
     };
     // Triggers and routines only: a channel or an agent's app is not where the
     // person's Conductor reminders go (`conductorBinding: false`).
-    return routines.beginRoutineTurn({ userId, channel: SLACK_CHANNEL_TYPE, conversationRef, conductorBinding: false });
+    return routines.beginRoutineTurn({ userId, channel: SLACK_CHANNEL_TYPE, chatRef, conductorBinding: false });
   };
 }
 
@@ -75,21 +75,24 @@ const SLACK_CONVERSATION = /^[A-Z0-9]{8,}$/i;
 /** Where a delivery ref points, or undefined when it is not one of ours. */
 export function parseDeliveryRef(
   ref: unknown,
-): { conversationId: string; conversationKey: string; threadTs?: string; asChannelKey: string | undefined } | undefined {
-  if (!isRecord(ref) || typeof ref['conversationId'] !== 'string' || !SLACK_CONVERSATION.test(ref['conversationId'])) {
+): { chatId: string; chatKey: string; threadTs?: string; asChannelKey: string | undefined } | undefined {
+  if (!isRecord(ref) || typeof ref['chatId'] !== 'string' || !SLACK_CONVERSATION.test(ref['chatId'])) {
     return undefined;
   }
-  const conversationId = ref['conversationId'];
-  const conversationKey = typeof ref['conversationKey'] === 'string' ? ref['conversationKey'] : `${SLACK_CHANNEL_TYPE}:${conversationId}`;
+  const chatId = ref['chatId'];
+  // A ref stored before core 2.x carries this plugin's own key under its old
+  // name: the kernel's migration renamed `conversationId` only (core 0161).
+  const storedKey = ref['chatKey'] ?? ref['conversationKey'];
+  const chatKey = typeof storedKey === 'string' ? storedKey : `${SLACK_CHANNEL_TYPE}:${chatId}`;
   const threadTs = typeof ref['threadTs'] === 'string' ? ref['threadTs'] : undefined;
   const raw = ref['asChannelKey'];
   const asChannelKey = typeof raw === 'string' && raw.trim() !== '' ? raw.trim().toLowerCase() : undefined;
-  return { conversationId, conversationKey, ...(threadTs ? { threadTs } : {}), asChannelKey };
+  return { chatId, chatKey, ...(threadTs ? { threadTs } : {}), asChannelKey };
 }
 
 export function createSlackProactiveSend(lookup: SlackBotLookup): ProactiveSend {
-  return async (conversationRef, message) => {
-    const ref = parseDeliveryRef(conversationRef);
+  return async (chatRef, message) => {
+    const ref = parseDeliveryRef(chatRef);
     if (!ref) throw new Error('not a Slack delivery: the ref names no Slack conversation');
     const app = lookup(ref.asChannelKey);
     if (!app) throw new Error(`no Slack app '${ref.asChannelKey ?? 'default'}' runs in this installation; nothing was sent`);
@@ -101,8 +104,8 @@ export function createSlackProactiveSend(lookup: SlackBotLookup): ProactiveSend 
         ? { text: message.text, speaker: message.speaker }
         : { text: message.text, speaker: { kind: 'system' } };
     await app.outbox.deliverMessage(answer, {
-      conversationId: ref.conversationId,
-      conversationKey: ref.conversationKey,
+      chatId: ref.chatId,
+      chatKey: ref.chatKey,
       ...(ref.threadTs ? { threadTs: ref.threadTs } : {}),
     });
   };

@@ -3,7 +3,7 @@ import type {
   SlackMessageChangedEvent,
   SlackMessageDeletedEvent,
   SlackReactionEvent,
-} from './conversationEvents.js';
+} from './chatEvents.js';
 import type { SlackMessageEvent } from './inbound.js';
 
 /**

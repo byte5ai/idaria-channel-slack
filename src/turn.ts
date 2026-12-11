@@ -156,8 +156,8 @@ export function slackTurnOrigin(turn: IncomingTurn, meta: SlackTurnMeta): TurnOr
         ? { kind: 'personal', userId }
         : parseSessionScope(meta.sessionScope),
     ...(principal ? { principal } : {}),
-    ...(turn.conversationType ? { conversationType: turn.conversationType } : {}),
-    channelConversationId: turn.conversationId,
+    ...(turn.chatType ? { chatType: turn.chatType } : {}),
+    channelChatId: turn.chatId,
     messageId: meta.eventTs,
     ...(userId ? { speaker: { kind: turn.userRef.kind, id: userId } } : {}),
     // `TurnOrigin.replyToMessageId` since channel-sdk 0.3.11 (kernel #2157);
@@ -242,8 +242,8 @@ const UNOWNED_BOT_TEXT = 'Dieser Bot ist gerade keinem Agenten zugeordnet und an
 export async function handleSlackTurn(deps: TurnDeps, turn: IncomingTurn): Promise<void> {
   const meta = turn.metadata as unknown as SlackTurnMeta;
   const target: DeliveryTarget = {
-    conversationId: turn.conversationId,
-    conversationKey: meta.sessionScope,
+    chatId: turn.chatId,
+    chatKey: meta.sessionScope,
     ...(meta.threadTs ? { threadTs: meta.threadTs } : {}),
     ...(meta.responseUrl ? { responseUrl: meta.responseUrl } : {}),
     ...(meta.commandUserId ? { commandUserId: meta.commandUserId } : {}),
@@ -253,7 +253,7 @@ export async function handleSlackTurn(deps: TurnDeps, turn: IncomingTurn): Promi
     const ownBotKey = deps.ownBotKey ? deps.ownBotKey() ?? '' : undefined;
     const resolution = resolveAgentForTurn(
       deps.route,
-      ownBotKey !== undefined ? [ownBotKey] : [turn.conversationId, meta.teamId],
+      ownBotKey !== undefined ? [ownBotKey] : [turn.chatId, meta.teamId],
       deps.defaultAgent,
       { principal: slackSenderPrincipal(turn), ...(meta.locale ? { locale: meta.locale } : {}) },
       turn.text,
@@ -284,13 +284,13 @@ export async function handleSlackTurn(deps: TurnDeps, turn: IncomingTurn): Promi
       });
     // A channel or group turn tells the kernel who is present, through the app it arrived on.
     const withParticipants = meta.channelType !== 'im' ? deps.withParticipants : undefined;
-    const chat = withParticipants ? () => withParticipants(turn.conversationId, ask) : ask;
+    const chat = withParticipants ? () => withParticipants(turn.chatId, ask) : ask;
     // The routines scope wraps the whole turn: who asks, and where a trigger
     // or routine the agent sets now delivers later.
     const scoped = deps.routineTurn?.({
       userId: turn.userRef.id,
-      conversationId: turn.conversationId,
-      conversationKey: meta.sessionScope,
+      chatId: turn.chatId,
+      chatKey: meta.sessionScope,
       ...(meta.threadTs ? { threadTs: meta.threadTs } : {}),
     });
     const paced = await runPacedTurn(
@@ -300,7 +300,7 @@ export async function handleSlackTurn(deps: TurnDeps, turn: IncomingTurn): Promi
         sendAck: async (text) => {
           if (!speaker) {
             deps.log('warn', 'Slack pace acknowledgement skipped: the resolver named no speaker', {
-              conversationId: turn.conversationId,
+              chatId: turn.chatId,
             });
             return;
           }
@@ -313,7 +313,7 @@ export async function handleSlackTurn(deps: TurnDeps, turn: IncomingTurn): Promi
     );
     const answer = paced.result;
     if (isNoReply(answer)) {
-      logNoReplyDrop(turn.channelId, { conversationId: turn.conversationId });
+      logNoReplyDrop(turn.channelId, { chatId: turn.chatId });
       return;
     }
     const delivery = paced.deliverAsFollowUp ? { ...target, followUp: true } : target;
@@ -323,7 +323,7 @@ export async function handleSlackTurn(deps: TurnDeps, turn: IncomingTurn): Promi
     }
     if (!answer.speaker) {
       deps.log('error', 'Slack answer without a speaker withheld (fail-closed)', {
-        conversationId: turn.conversationId,
+        chatId: turn.chatId,
       });
       await deps.outbox.deliverSystem('agent_error', TURN_FAILED_TEXT, delivery);
       return;
@@ -332,7 +332,7 @@ export async function handleSlackTurn(deps: TurnDeps, turn: IncomingTurn): Promi
   } catch (err) {
     deps.log('error', 'failed to handle Slack turn', {
       error: (err as Error).message,
-      conversationId: turn.conversationId,
+      chatId: turn.chatId,
     });
     try {
       await deps.outbox.deliverSystem('agent_error', TURN_FAILED_TEXT, target);

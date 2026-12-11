@@ -1,4 +1,4 @@
-import type { ConversationRosterProvider } from '@idaria/channel-sdk';
+import type { ChatRosterProvider } from '@idaria/channel-sdk';
 
 /**
  * Who is in a Slack conversation, handed to the kernel for one turn.
@@ -17,7 +17,7 @@ import type { ConversationRosterProvider } from '@idaria/channel-sdk';
  * of trusting a subset.
  */
 
-/** Mirror of the kernel's `ChatParticipant` (harness-orchestrator/chatParticipants.ts). */
+/** Mirror of the kernel's `ChatParticipant` (harness-agent-runtime/chatParticipants.ts). */
 export interface ChatParticipantLike {
   channelUserId: string;
   aadObjectId: string | null;
@@ -36,15 +36,15 @@ export interface TurnContextLike {
   runWithChatParticipants<T>(provider: ChatParticipantsProviderLike, fn: () => Promise<T>): Promise<T>;
 }
 
-/** Runs a turn in `conversationId` with its participants known to the kernel. */
-export type WithParticipants = <T>(conversationId: string, run: () => Promise<T>) => Promise<T>;
+/** Runs a turn in `chatId` with its participants known to the kernel. */
+export type WithParticipants = <T>(chatId: string, run: () => Promise<T>) => Promise<T>;
 
-export function createTurnParticipants(roster: ConversationRosterProvider, turnContext: TurnContextLike): WithParticipants {
-  return <T>(conversationId: string, run: () => Promise<T>): Promise<T> => {
+export function createTurnParticipants(roster: ChatRosterProvider, turnContext: TurnContextLike): WithParticipants {
+  return <T>(chatId: string, run: () => Promise<T>): Promise<T> => {
     const read = async (): Promise<ChatParticipantLike[]> => {
-      const result = await roster.getRoster(conversationId);
+      const result = await roster.getRoster(chatId);
       if (!result || result.status !== 'complete') {
-        throw new Error(`Slack roster of ${conversationId} is ${result?.status ?? 'unknown'}, not complete`);
+        throw new Error(`Slack roster of ${chatId} is ${result?.status ?? 'unknown'}, not complete`);
       }
       return result.participants
         .filter((p) => p.isBot !== true)

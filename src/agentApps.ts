@@ -24,9 +24,9 @@ import type {
   AgentIdentityField,
   AgentIdentityProvider,
   AgentIdentityRefusal,
-  ConversationRoster,
-  ConversationRosterProvider,
-  ConversationRosterRequest,
+  ChatRoster,
+  ChatRosterProvider,
+  ChatRosterRequest,
 } from '@idaria/channel-sdk';
 
 import { SLACK_CHANNEL_TYPE } from './renderer.js';
@@ -87,10 +87,10 @@ export interface SlackAgentApp {
   readonly botUserId: string;
   readonly name: string;
   readonly send: SlackSendBot;
-  readonly roster: ConversationRosterProvider;
+  readonly roster: ChatRosterProvider;
   /** Membership, scopes: what the readiness check reads of this app. */
   readonly readiness: SlackReadinessSource;
-  isMemberOf(conversationId: string): Promise<boolean>;
+  isMemberOf(chatId: string): Promise<boolean>;
   status(): 'connected' | 'connecting' | 'error';
   close(): Promise<void>;
 }
@@ -99,7 +99,7 @@ export interface SlackAgentApp {
 export interface SlackDefaultApp {
   channelKey(): string | undefined;
   readonly send: SlackSendBot;
-  readonly roster: ConversationRosterProvider;
+  readonly roster: ChatRosterProvider;
   readonly readiness: SlackReadinessSource;
   /** The bot token of the installation's own app, to refuse it as an agent app. */
   readonly botToken: string;
@@ -181,20 +181,20 @@ export class SlackAppFleet {
     return this.agentApps.get(asChannelKey as string)?.readiness;
   }
 
-  rosterProvider(): ConversationRosterProvider {
+  rosterProvider(): ChatRosterProvider {
     return {
       channelType: SLACK_CHANNEL_TYPE,
-      getRoster: (conversationId: string, opts?: ConversationRosterRequest): Promise<ConversationRoster | undefined> => {
+      getRoster: (chatId: string, opts?: ChatRosterRequest): Promise<ChatRoster | undefined> => {
         const key = opts?.asChannelKey?.trim().toLowerCase();
-        if (this.isDefaultKey(key)) return this.defaultApp.roster.getRoster(conversationId, opts);
+        if (this.isDefaultKey(key)) return this.defaultApp.roster.getRoster(chatId, opts);
         const app = key === undefined ? undefined : this.agentApps.get(key);
-        return app ? app.roster.getRoster(conversationId, opts) : Promise.resolve(undefined);
+        return app ? app.roster.getRoster(chatId, opts) : Promise.resolve(undefined);
       },
     };
   }
 
-  async presentIn(conversationId: string): Promise<readonly string[]> {
-    const id = conversationId.trim();
+  async presentIn(chatId: string): Promise<readonly string[]> {
+    const id = chatId.trim();
     if (!id) return [];
     const cached = this.presence.get(id);
     if (cached && Date.now() - cached.at < PRESENCE_TTL_MS) return cached.keys;
@@ -365,7 +365,7 @@ export function createSlackAgentIdentityProvider(deps: AgentAppDeps): AgentIdent
       return { state: 'stopped', detail: 'the app is not running in this installation (secrets missing or rejected)' };
     },
     defaultChannelKey: () => deps.fleet.defaultApp.channelKey(),
-    presentIn: (conversationId) => deps.fleet.presentIn(conversationId),
+    presentIn: (chatId) => deps.fleet.presentIn(chatId),
   };
 }
 

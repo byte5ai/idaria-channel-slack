@@ -138,23 +138,23 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
       policy: { respondInChannels: agentBot ? 'mention' : respondInChannels, allowDms, allowlist },
       onMessage: (turn) => handleSlackTurn(turnDeps(), turn),
       // Message record for the kernel (typed answers to a poll). Feature-detected.
-      ...(core.emitConversationMessage
-        ? { emitMessage: (event) => core.emitConversationMessage?.(event) }
+      ...(core.emitChatMessage
+        ? { emitMessage: (event) => core.emitChatMessage?.(event) }
         : {}),
-      ...(core.reportConversationMessage
-        ? { reportMessage: (event) => core.reportConversationMessage?.(event) ?? Promise.resolve({ answeredCard: false }) }
+      ...(core.reportChatMessage
+        ? { reportMessage: (event) => core.reportChatMessage?.(event) ?? Promise.resolve({ answeredCard: false }) }
         : {}),
-      ...(core.conversationDelivery
+      ...(core.chatDelivery
         ? {
-            deliveryOf: (conversationId, channelKey) =>
-              core.conversationDelivery?.(SLACK_CHANNEL_TYPE, conversationId, channelKey) ?? 'none',
+            deliveryOf: (chatId, channelKey) =>
+              core.chatDelivery?.(SLACK_CHANNEL_TYPE, chatId, channelKey) ?? 'none',
           }
         : {}),
       // Members joining and leaving (and the bot added or present). Feature-detected.
-      ...(core.emitConversationEvent
-        ? { emitMembership: (event) => core.emitConversationEvent?.(event) }
+      ...(core.emitChatEvent
+        ? { emitMembership: (event) => core.emitChatEvent?.(event) }
         : {}),
-      onMembershipChanged: (conversationId) => roster.forget(conversationId),
+      onMembershipChanged: (chatId) => roster.forget(chatId),
     });
     outbox = new SlackOutbox(channel, undefined, agentBot);
     roster = createSlackRosterProvider({ channel, log: (m) => core.log('warn', m) });
@@ -201,9 +201,9 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
   // Proactive sends (Conductor DMs, posts into a conversation) through exactly
   // the app `asChannelKey` names; no key: the installation's own app.
   const registerSendProviders = (): void => {
-    const { targeted, conversation } = createSlackSendProviders((key) => fleet.sendFor(key), (line) => core.log('warn', line));
+    const { targeted, chat } = createSlackSendProviders((key) => fleet.sendFor(key), (line) => core.log('warn', line));
     core.registerTargetedSendProvider?.(channelId, targeted);
-    core.registerConversationSendProvider?.(channelId, conversation);
+    core.registerChatSendProvider?.(channelId, chat);
     // Trigger and routine deliveries go out through the app the conversation
     // came through: an agent's own app, or the installation's.
     // Removed again on close, so nothing is delivered through a closed channel.
@@ -274,7 +274,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
           signingSecret: credentials.signing_secret ?? '',
           channel: app.channel,
           state: appState,
-          isMemberOf: (conversationId) => app.channel.isMemberOf(conversationId),
+          isMemberOf: (chatId) => app.channel.isMemberOf(chatId),
           status: () => (appState.status === 'connected' ? 'connected' : appState.status === 'error' ? 'error' : 'connecting'),
           close: async () => {
             closeTransport();

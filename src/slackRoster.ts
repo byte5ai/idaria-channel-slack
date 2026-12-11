@@ -1,11 +1,11 @@
 import type {
-  ConversationParticipant,
-  ConversationRoster,
-  ConversationRosterProvider,
-  ConversationRosterRequest,
+  ChatRosterMember,
+  ChatRoster,
+  ChatRosterProvider,
+  ChatRosterRequest,
 } from '@idaria/channel-sdk';
 
-import { conversationTypeOf } from './conversationEvents.js';
+import { chatTypeOf } from './chatEvents.js';
 import { logPlatformError, platformErrorStatus, platformErrorText } from './platformErrorText.js';
 import { SLACK_CHANNEL_TYPE } from './renderer.js';
 import { SLACKBOT_USER_ID } from './slackProfiles.js';
@@ -26,9 +26,9 @@ export interface SlackRosterDeps {
 }
 
 /** The roster provider, plus a way to drop a conversation's cached read. */
-export interface SlackRosterProvider extends ConversationRosterProvider {
+export interface SlackRosterProvider extends ChatRosterProvider {
   /** Members joined or left: the next read asks Slack again (also without `fresh`). */
-  forget(conversationId: string): void;
+  forget(chatId: string): void;
 }
 
 /** A roster read is reused this long; `fresh: true` bypasses it. */
@@ -84,9 +84,9 @@ function apiErrorCode(err: unknown): string | undefined {
   return typeof data?.error === 'string' ? data.error : undefined;
 }
 
-function unknownRoster(channelId: string, readAt: string, why: RosterFailure): ConversationRoster {
+function unknownRoster(channelId: string, readAt: string, why: RosterFailure): ChatRoster {
   return {
-    conversationType: conversationTypeOf(channelId),
+    chatType: chatTypeOf(channelId),
     participants: [],
     partial: true,
     status: 'unknown',
@@ -122,7 +122,7 @@ function failureOf(channelId: string, err: unknown): RosterFailure {
 }
 
 /**
- * Slack's {@link ConversationRosterProvider}: who is in a conversation, from
+ * Slack's {@link ChatRosterProvider}: who is in a conversation, from
  * `conversations.members`. The kernel's audience floor (S2, fail-closed) needs
  * it before an agent answers in a group.
  *
@@ -146,11 +146,11 @@ function failureOf(channelId: string, err: unknown): RosterFailure {
  */
 export function createSlackRosterProvider(deps: SlackRosterDeps): SlackRosterProvider {
   const now = deps.now ?? Date.now;
-  const cache = new Map<string, { roster: ConversationRoster; at: number }>();
+  const cache = new Map<string, { roster: ChatRoster; at: number }>();
   /** Bumped by every forget(): a read that started before it is not cached (it may predate the change). */
   let generation = 0;
 
-  const remember = (channelId: string, roster: ConversationRoster): void => {
+  const remember = (channelId: string, roster: ChatRoster): void => {
     cache.delete(channelId);
     cache.set(channelId, { roster, at: now() });
     if (cache.size > ROSTER_CACHE_MAX_ENTRIES) {
@@ -161,12 +161,12 @@ export function createSlackRosterProvider(deps: SlackRosterDeps): SlackRosterPro
 
   return {
     channelType: SLACK_CHANNEL_TYPE,
-    forget(conversationId: string): void {
+    forget(chatId: string): void {
       generation += 1;
-      cache.delete(conversationId.trim());
+      cache.delete(chatId.trim());
     },
-    async getRoster(conversationId: string, opts?: ConversationRosterRequest) {
-      const channelId = conversationId.trim();
+    async getRoster(chatId: string, opts?: ChatRosterRequest) {
+      const channelId = chatId.trim();
       if (!channelId) return undefined;
       const hit = cache.get(channelId);
       if (!opts?.fresh && hit && now() - hit.at < ROSTER_CACHE_TTL_MS) return hit.roster;
@@ -177,15 +177,15 @@ export function createSlackRosterProvider(deps: SlackRosterDeps): SlackRosterPro
         const { memberIds, truncated } = await deps.channel.conversationMembers(channelId, ROSTER_MAX_MEMBERS);
         const selfId = deps.channel.selfUserId;
         const { bots, names } = await profilesOf(deps.channel, memberIds);
-        const participants: ConversationParticipant[] = memberIds.map((id) => {
+        const participants: ChatRosterMember[] = memberIds.map((id) => {
           const displayName = names.get(id);
           return {
             userRef: { kind: SLACK_USER_KIND, id, ...(displayName ? { displayName } : {}) },
             ...(bots.has(id) ? { isBot: true } : {}),
           };
         });
-        const roster: ConversationRoster = {
-          conversationType: conversationTypeOf(channelId),
+        const roster: ChatRoster = {
+          chatType: chatTypeOf(channelId),
           participants,
           ...(selfId ? { self: { userRef: { kind: SLACK_USER_KIND, id: selfId }, isBot: true } } : {}),
           partial: truncated,
