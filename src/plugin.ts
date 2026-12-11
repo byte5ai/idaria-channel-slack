@@ -211,7 +211,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
     if (typeof dispose === 'function') disposers.push(dispose);
   };
 
-  // Status admin UI. web-ui renders this as an iframe (manifest
+  // Status admin UI. idaria Admin renders this as an iframe (manifest
   // `admin_ui_path`); the UI fetches its JSON API with RELATIVE paths so it
   // resolves through the `/bot-api` rewrite.
   const here = path.dirname(fileURLToPath(import.meta.url));

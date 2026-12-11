@@ -12,7 +12,7 @@
  *  - **A fixed sentence** written here, in English. It may carry the HTTP
  *    status. It never carries the platform's error text, a response body, a
  *    URL, a token or a platform id: the kernel hands these strings to models
- *    and into the admin UI.
+ *    and into idaria Admin.
  *  - **The original goes to the server log** under the same code
  *    ({@link logPlatformError}), from an allow-list of fields.
  */

@@ -35,7 +35,7 @@ Ein Kanal-Plugin (`kind: channel`). Der idaria-Kernel aktiviert es aus der `mani
 
 ## Installation
 
-1. Installiere über den [idaria Hub](https://hub.idaria.ai) in der idaria-Admin-UI (Store, Upload), oder lade das gebaute ZIP direkt hoch.
+1. Installiere über den [idaria Hub](https://hub.idaria.ai) in idaria Admin (Store, Upload), oder lade das gebaute ZIP direkt hoch.
 2. Trage die Setup-Felder unten ein. Für dieses Plugin gibt es keinen API-Key.
 3. Weise der Agentenlaufzeit zuerst ein Modell zu, damit der Chat-Agent ein Modell hat, auf dem er läuft.
 

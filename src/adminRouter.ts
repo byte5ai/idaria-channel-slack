@@ -18,7 +18,7 @@ export interface AdminRouterDeps {
 /**
  * Express router for the Slack admin UI. Mounted by `activate()` at
  * `/api/slack-channel/admin` via `ctx.routes.register`, then surfaced as an
- * iframe by web-ui because the manifest declares `admin_ui_path`. Serves the
+ * iframe by idaria Admin because the manifest declares `admin_ui_path`. Serves the
  * single-file status page plus a tiny JSON API the page polls.
  *
  * Response contract (host smoke-checks this): every endpoint returns

@@ -35,7 +35,7 @@ A channel plugin (`kind: channel`). The idaria kernel activates it from `manifes
 
 ## Install
 
-1. Install from the [idaria Hub](https://hub.idaria.ai) in the idaria admin UI (Store, Upload), or drop the built ZIP in directly.
+1. Install from the [idaria Hub](https://hub.idaria.ai) in idaria Admin (Store, Upload), or drop the built ZIP in directly.
 2. Fill in the setup fields below. There is no API key for this plugin.
 3. Assign a model to the agent runtime first, so the chat agent has a model to run on.
 

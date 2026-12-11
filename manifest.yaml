@@ -56,7 +56,7 @@ lifecycle:
     secrets: "delete"                      # drops the stored bot- + app-token
 
 # ---------------------------------------------------------------------------
-# Setup. The Slack tokens/secrets are SECRETS — collected by the admin UI and
+# Setup. The Slack tokens/secrets are SECRETS — collected by idaria Admin and
 # stored in the per-plugin vault; the plugin reads them at runtime via
 # ctx.secrets.get(...). Transport is chosen at activation from public_base_url:
 #   • set   → Events API webhook → needs bot_token + signing_secret.
@@ -312,7 +312,7 @@ optional_requires:
   - "turnContext@1"
 provides: []
 
-# Generic admin-UI iframe surface (rendered by web-ui for any plugin that
+# Generic admin-UI iframe surface (rendered by idaria Admin for any plugin that
 # declares admin_ui_path). This is where the administrator sees connection status,
 # the linked workspace, and can trigger a reconnect.
 admin_ui_path: "/api/slack-channel/admin/index.html"
