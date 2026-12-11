@@ -57,7 +57,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
   const publicBaseUrl = (ctx.config.get<string>('public_base_url') ?? '').trim();
   const mode: 'webhook' | 'socket' = publicBaseUrl ? 'webhook' : 'socket';
 
-  // The transport's credential, checked before anything is registered: a
+  // The transport's secret, checked before anything is registered: a
   // failed activation must leave no route behind.
   const signingSecret = mode === 'webhook' ? await ctx.secrets.get('signing_secret') : undefined;
   if (mode === 'webhook' && !signingSecret) {
@@ -81,7 +81,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
   // The instance's singleton ChatAgent. Since S1 it answers nothing on a host
   // WITH a channel resolver (every turn uses the agent the resolver hands out,
   // also on `reject`); it serves only a host without one (single-agent /
-  // Postgres-less deployment). Prefers the SDK's getChatAgent() helper; falls
+  // Postgres-less instance). Prefers the SDK's getChatAgent() helper; falls
   // back to the raw 'chatAgent' service lookup.
   const agent = resolveChatAgent(ctx);
   if (!agent) {
@@ -300,7 +300,7 @@ export async function activate(ctx: PluginContext, core: CoreApi): Promise<Chann
   // Slack posts without an idaria session, so the routes are registered with
   // `auth: 'custom'` + `body: 'raw'` beneath the manifest's
   // `permissions.public_paths` and check Slack's signature over the raw bytes
-  // themselves. The operator grants the paths; until then the kernel answers
+  // themselves. The administrator grants the paths; until then the kernel answers
   // Slack 401. Registered in both transports (see registerWebhookRoutes); only
   // Events API mode gives them an app to answer for.
   const ownWebhook: EventsApiRouterDeps | undefined = signingSecret
@@ -387,7 +387,7 @@ export async function initWebhook(channel: SlackChannel, core: CoreApi, state: R
 }
 
 /**
- * Resolve the orchestrator's {@link ChatAgent}. Prefers the SDK helper
+ * Resolve the agent runtime's {@link ChatAgent}. Prefers the SDK helper
  * `getChatAgent(ctx)` (the blessed, typed path); falls back to the raw
  * service-registry lookup so the plugin also runs on a host whose
  * `@idaria/channel-sdk` predates the helper (the `chatAgent` service itself

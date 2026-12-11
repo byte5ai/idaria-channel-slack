@@ -46,7 +46,7 @@ interface Registration {
 export interface KernelRoutes {
   readonly routes: RoutesAccessor;
   readonly registrations: readonly Registration[];
-  /** Build the app; `granted` = the prefixes the operator consented to. */
+  /** Build the app; `granted` = the prefixes the administrator consented to. */
   listen(granted: readonly string[]): Promise<{ base: string; close: () => void }>;
 }
 

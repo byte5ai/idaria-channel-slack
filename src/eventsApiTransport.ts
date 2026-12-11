@@ -90,7 +90,7 @@ export function createRefusalLog(log: LogSink, now: () => number = Date.now): Re
  * router verifies the `X-Slack-Signature` HMAC over the raw body before it
  * parses a byte, answers the one-time `url_verification` challenge, then ACKs
  * within Slack's 3-second budget and dispatches asynchronously through
- * {@link routeSlackEvent} / {@link SlackChannel.ingestCommand} (orchestrator
+ * {@link routeSlackEvent} / {@link SlackChannel.ingestCommand} (agent
  * turns far exceed 3s, so we never block the response on them).
  *
  * `resolve` returns `undefined` while no app listens (Socket Mode): the routes
@@ -141,7 +141,7 @@ export interface WebhookRouteTargets {
 
 /**
  * Register the three Slack webhook routers with {@link SLACK_WEBHOOK_ROUTE_OPTIONS}
- * and return their disposers. Registered in BOTH transports: an operator may
+ * and return their disposers. Registered in BOTH transports: an administrator may
  * have granted the declared public paths, and the kernel refuses to activate a
  * plugin whose granted path has no router behind it. In Socket Mode the
  * routers refuse every request.

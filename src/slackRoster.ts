@@ -102,7 +102,7 @@ interface RosterFailure {
   readonly detail: string;
 }
 
-/** Why a read failed, in words an operator can act on. Slack's error code only selects the sentence. */
+/** Why a read failed, in words an administrator can act on. Slack's error code only selects the sentence. */
 function failureOf(channelId: string, err: unknown): RosterFailure {
   switch (apiErrorCode(err)) {
     case 'missing_scope': {
@@ -134,7 +134,7 @@ function failureOf(channelId: string, err: unknown): RosterFailure {
  *
  * The member list holds ids only; `isBot` comes from `users.info` (cached):
  * this app, Slackbot and every other app or bot user (Jira, Giphy, another
- * agent's app) are marked, so a facilitator never expects their vote. At
+ * agent's app) are marked, so a moderator never expects their vote. At
  * most {@link ROSTER_PROFILE_LOOKUPS_MAX} members are looked up per read; a
  * member beyond that, or whose lookup failed, stays a person.
  * A read is cached for {@link ROSTER_CACHE_TTL_MS}; `fresh: true` always asks
@@ -203,7 +203,7 @@ export function createSlackRosterProvider(deps: SlackRosterDeps): SlackRosterPro
       } catch (err) {
         const why = failureOf(channelId, err);
         logPlatformError('member_list_failed', `roster of ${channelId} unavailable (${why.code})`, err, deps.log);
-        // Not cached: a missing scope fixed by the operator must take effect at once.
+        // Not cached: a missing scope fixed by the administrator must take effect at once.
         return unknownRoster(channelId, readAt, why);
       }
     },

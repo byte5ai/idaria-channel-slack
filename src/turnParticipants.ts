@@ -8,7 +8,7 @@ import type { ConversationRosterProvider } from '@idaria/channel-sdk';
  * `chatParticipants` provider, which the channel installs around the turn with
  * `turnContext.runWithChatParticipants` (Teams and Telegram do the same).
  * Without it every tool call in a channel is refused as "audience unknown",
- * so a facilitator could not even start (slack#6 live run, 2026-11-23).
+ * so a moderator could not even start (slack#6 live run, 2026-11-23).
  *
  * The list comes from the app the turn arrived through (its roster provider),
  * people only. Slack's `conversations.members` lists every member, so a

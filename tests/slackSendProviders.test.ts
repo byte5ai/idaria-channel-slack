@@ -157,7 +157,7 @@ test('a Slack API failure while posting is returned as unreachable', async () =>
   assert.equal(out.outcome === 'unreachable' && out.code, 'not_permitted');
 });
 
-// Criterion 30: a poll / a facilitation contribution works through plain text.
+// Criterion 30: a poll / a moderation contribution works through plain text.
 test('criterion 30: a ballot posted as text is answered by a typed reply that parses to the same value a card would carry', async () => {
   const { sink, providers } = setup();
   const question = BALLOT.questions[0]!;
@@ -195,7 +195,7 @@ test('criterion 30: a contribution typed in plain text reaches the agent as it w
   assert.deepEqual(outbox.sink.calls.map((c) => c.text), ['Notiert.']);
 });
 
-// Spec 2043 §5.14: the facilitator acknowledges a contribution with a thumbs-up instead of an echo.
+// Spec 2043 §5.14: the moderator acknowledges a contribution with a thumbs-up instead of an echo.
 test('react: a thumbs-up (`+1`) on the message ts of the channel, as the named app, nothing posted', async () => {
   const { sink, providers, reactor } = setup();
   const out = await providers.conversation.react?.('C9', '1701.000200', 'acknowledge', { asChannelKey: 'SLACK-BOT:UBOT' });

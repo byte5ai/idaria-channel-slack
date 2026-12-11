@@ -67,7 +67,7 @@ test('a refused read is unknown with the missing scope named, and is not cached'
   assert.deepEqual(bad?.participants, []);
   assert.match(bad?.statusDetail ?? '', /groups:read/);
   assert.equal(logs.length, 1);
-  fail = false; // the operator adds the scope: effective on the very next read
+  fail = false; // the administrator adds the scope: effective on the very next read
   const good = await provider.getRoster('G1');
   assert.equal(good ? rosterStatusOf(good) : undefined, 'complete');
 });

@@ -80,7 +80,7 @@ function notReady(code: string, message: string, extra: Partial<ChannelReadiness
 /** Why `conversations.info` failed, as a readiness issue. */
 function infoFailure(err: unknown, log?: (line: string) => void): ChannelReadinessReport {
   const report = infoFailureReport(err);
-  // The line names the issue code the operator sees, so it is found from there.
+  // The line names the issue code the administrator sees, so it is found from there.
   const seen = report.missing[0]?.code ?? 'graph_error';
   logPlatformError('conversation_check_failed', `conversations.info failed (readiness ${seen})`, err, log);
   return report;
@@ -168,7 +168,7 @@ const GROUP_OUTPUTS: readonly SessionOutputCapability[] = ['text', 'mentions', '
 const DIRECT_OUTPUTS: readonly SessionOutputCapability[] = ['text'];
 
 /**
- * What a Slack conversation offers a facilitator (spec 2043 §6.1), as it
+ * What a Slack conversation offers a moderator (spec 2043 §6.1), as it
  * reaches the kernel: text and edits always; reactions only when the app
  * holds `reactions:read` (without it Slack sends no reaction events);
  * mentions and private messages (DMs) out of a group. Deletions and members

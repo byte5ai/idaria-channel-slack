@@ -29,7 +29,7 @@ import { SLACK_CHANNEL_TYPE } from './renderer.js';
 /**
  * Asks the channel resolver (`resolveChannelRoute` of the SDK, bound to the
  * plugin context) about one key. `undefined`: the host publishes no resolver
- * (single-Agent / Postgres-less deployment).
+ * (single-Agent / Postgres-less instance).
  */
 export type RouteLookup = (channelKey: string, context: ChannelRouteContext) => ChannelResolveResult | undefined;
 
@@ -217,7 +217,7 @@ export function slackPaceProfile(meta: Pick<SlackTurnMeta, 'responseUrl'>): Chan
 const PACE_LOCALE = 'de';
 
 const TURN_FAILED_TEXT = 'Dabei ist ein Fehler aufgetreten. Bitte versuche es erneut.';
-const NO_AGENT_TEXT = 'Für diese Unterhaltung ist kein Agent eingerichtet.';
+const NO_AGENT_TEXT = 'Für diesen Chat ist kein Agent eingerichtet.';
 /** An agent's own app the kernel does not know (any more) as that agent's identity. */
 const UNOWNED_BOT_TEXT = 'Dieser Bot ist gerade keinem Agenten zugeordnet und antwortet deshalb nicht.';
 

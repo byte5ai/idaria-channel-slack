@@ -1,5 +1,5 @@
-// Native facilitators in Slack (issue #6, spec 2043 §5.3, §5.5, §6.4): the
-// plugin's side of a moderated conversation on a simulated transport. Every
+// Native moderators in Slack (issue #6, spec 2043 §5.3, §5.5, §6.4): the
+// plugin's side of a moderated chat on a simulated transport. Every
 // human message, edit, deletion and reaction reaches the kernel's record under
 // the receiving app's key; members joining and leaving reach it as membership
 // events; the mention gate keeps deciding on turns.
@@ -72,7 +72,7 @@ const msg = (user: string, text: string, ts: string, extra: Record<string, unkno
 });
 
 test('field scenario (spec B §9 criterion 1) through plain text: four ranked votes, two without a mention, all recorded; only mentions start turns', async () => {
-  // The facilitator's app holds an `all` subscription for CFAC only.
+  // The moderator's app holds an `all` subscription for CFAC only.
   const r = rig({ delivery: (id) => (id === 'CFAC' ? 'all' : 'none') });
   await r.deliver({ ...msg('UANNA', '<@UBOT> A > C > B', '100.1'), type: 'app_mention' });
   await r.deliver(msg('UBERT', 'C > A > B', '100.2'));

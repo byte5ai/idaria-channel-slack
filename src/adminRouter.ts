@@ -9,9 +9,9 @@ export interface AdminRouterDeps {
   state: ChannelState;
   /** True during the kernel's admin-route smoke probe — return mock data. */
   smokeMode: boolean;
-  /** Operator-triggered reconnect (re-validate token / re-open the socket). */
+  /** Administrator-triggered reconnect (re-validate token / re-open the socket). */
   onReconnect: () => Promise<void>;
-  /** Events API mode only: the Request URL the operator pastes into Slack. */
+  /** Events API mode only: the Request URL the administrator pastes into Slack. */
   requestUrl?: string;
 }
 
@@ -65,7 +65,7 @@ export function createAdminRouter(deps: AdminRouterDeps): Router {
       await deps.onReconnect();
       res.json({ ok: true });
     } catch (err) {
-      logPlatformError('reconnect_failed', 'operator reconnect failed', err);
+      logPlatformError('reconnect_failed', 'administrator reconnect failed', err);
       res.status(500).json({ ok: false, error: platformErrorText('reconnect_failed') });
     }
   });

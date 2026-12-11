@@ -1,5 +1,5 @@
 // Agents' own Slack apps (spec 2042 §5.3, §8 item 20): the identity provider
-// checks the bot token with Slack, keeps the credentials in the plugin vault
+// checks the bot token with Slack, keeps the secrets in the plugin vault
 // and starts the app; an agent app resolves on its own key and answers only
 // as the agent whose identity it is; sends go out through exactly the app named.
 import assert from 'node:assert/strict';
