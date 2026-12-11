@@ -11,9 +11,9 @@ export const SLACK_CHANNEL_TYPE = 'slack';
 /**
  * Every decoration this channel can put around an answer. Slack renders text
  * only, so the single entry is the AI disclosure line, and the line is already
- * part of `answer.text` (the kernel applies the operator's
+ * part of `answer.text` (the kernel applies the administrator's
  * `ai_disclosure_frequency`, #2087). The channel adds nothing of its own: no
- * receipt reaction, follow-up list, disclaimer, verifier badge or consulted
+ * receipt reaction, follow-up list, disclaimer, fact-check badge or consulted
  * footer (spec 2042 §5.14, #2086). `admitDecorations('slack', ...)` is what the
  * registry test runs this list through.
  */
@@ -24,7 +24,7 @@ export const SLACK_DECORATIONS: ReadonlyArray<{ readonly id: string }> = Object.
 export type SlackRenderOptions = PlainAnswerOptions;
 
 /**
- * Render the orchestrator's channel-agnostic {@link SemanticAnswer} into one
+ * Render the agent runtime's channel-agnostic {@link SemanticAnswer} into one
  * Slack message in `mrkdwn`: what a colleague would write.
  *
  * The SDK's plain-text renderer decides the content (name line only where

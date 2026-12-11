@@ -109,7 +109,7 @@ const USERS_CACHE_MAX = 2_000;
  * The Web client for readiness probes (`conversations.info`, the scope
  * refresh through `auth.test`): no retries and a short timeout. The default
  * client retries for up to ~30 minutes, which a readiness check (and the
- * facilitator start behind it) must not wait for; a failure is `graph_error`.
+ * moderator start behind it) must not wait for; a failure is `graph_error`.
  */
 export const PROBE_CLIENT_OPTIONS = Object.freeze({ retryConfig: Object.freeze({ retries: 0 }), timeout: 5_000 });
 
@@ -213,7 +213,7 @@ export class SlackChannel implements SlackSink, SlackReactor, SlackEventTarget {
   /**
    * Process one inbound Slack event (a `message` or `app_mention`). Idempotent
    * per `${channel}:${ts}`. Applies the loop-guard, access policy and allowlist,
-   * then drives an orchestrator turn.
+   * then drives an agent turn.
    */
   async ingest(event: SlackMessageEvent, teamId: string | undefined): Promise<void> {
     await this.process(event, teamId, {});
@@ -226,7 +226,7 @@ export class SlackChannel implements SlackSink, SlackReactor, SlackEventTarget {
 
   /**
    * The granted scopes, read again through `auth.test` (probe client) when
-   * older than {@link SCOPES_TTL_MS}: an operator who adds a scope and
+   * older than {@link SCOPES_TTL_MS}: an administrator who adds a scope and
    * reinstalls the app must not see a stale readiness until the next
    * reconnect. A failed refresh keeps the last known scopes. Never throws.
    */

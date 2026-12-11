@@ -5,8 +5,8 @@ schema_version: "1"
 # ---------------------------------------------------------------------------
 # Schema of truth: docs/harness-platform/manifest-schema.v1.yaml (section 14).
 # A channel ROUTES turns — it has NO capabilities / playbook of its own. It
-# receives native Slack events, translates them to the core IncomingTurn
-# shape, drives the orchestrator's ChatAgent, and renders the answer back to
+# receives native Slack events, translates them to the kernel IncomingTurn
+# shape, drives the agent runtime's ChatAgent, and renders the answer back to
 # Slack. Dual transport, selected by config:
 #   • public_base_url SET   → Events API webhook (Slack-recommended for prod,
 #                             Marketplace-eligible). Signed POSTs to
@@ -22,7 +22,7 @@ identity:
   domain: "slack"
   name: "Slack"
   version: "0.9.0"                         # === package.json "version"
-  description: "Slack-Channel via Events API (Webhook, prod-empfohlen) oder Socket Mode (Fallback ohne Public-Host). Routet Slack-DMs und @Mentions an deine Agenten."
+  description: "Slack-Kanal via Events API (Webhook, prod-empfohlen) oder Socket Mode (Fallback ohne Public-Host). Routet Slack-DMs und @Mentions an deine Agenten."
   authors:
     - name: "byte5 GmbH"
       email: "info@idaria.ai"
@@ -56,7 +56,7 @@ lifecycle:
     secrets: "delete"                      # drops the stored bot- + app-token
 
 # ---------------------------------------------------------------------------
-# Setup. The Slack tokens/secrets are SECRETS — collected by the core UI and
+# Setup. The Slack tokens/secrets are SECRETS — collected by the admin UI and
 # stored in the per-plugin vault; the plugin reads them at runtime via
 # ctx.secrets.get(...). Transport is chosen at activation from public_base_url:
 #   • set   → Events API webhook → needs bot_token + signing_secret.
@@ -84,11 +84,11 @@ setup:
       `app_mentions:read`, `chat:write`, `im:history`,
       `channels:history`, `groups:history`, `mpim:history`, `users:read`,
       `channels:read`, `groups:read`, `im:read`, `mpim:read`
-      (the four `*:read` scopes let the bot read who is in a conversation: in
+      (the four `*:read` scopes let the bot read who is in a chat: in
       channels and group chats agents answer only when the member list is known;
       optional: `users:read.email`, so the Conductor people picker can show and match e-mail addresses;
-      optional: `reactions:write`, so a facilitating agent acknowledges a contribution with a 👍 instead of a reply;
-      optional: `reactions:read`, so a facilitating agent sees reactions, for example a 👍 that confirms its reading of a vote).
+      optional: `reactions:write`, so a moderating agent acknowledges a contribution with a 👍 instead of a reply;
+      optional: `reactions:read`, so a moderating agent sees reactions, for example a 👍 that confirms its reading of a vote).
 
       ### 3. Install & get the bot token
       1. At the top, click **Install to Workspace** → **Allow**.
@@ -107,7 +107,7 @@ setup:
       5. **Subscribe to bot events**: `app_mention`, `message.im`, `message.channels`,
          `message.groups`, `message.mpim`, `member_joined_channel`, `member_left_channel`
          (and `reaction_added`, `reaction_removed` with `reactions:read`) → **Save Changes**.
-         The membership events tell a facilitating agent who joined or left.
+         The membership events tell a moderating agent who joined or left.
 
       **Option B — Socket Mode (local / behind a firewall, no public host)**
       1. Leave **Public HTTPS Base-URL** *empty*.
@@ -131,7 +131,7 @@ setup:
       ### Own app per agent
       The app in this setup is shared: agents are reached through it with `/agent`.
       An agent can also have a Slack app of its own (own name, avatar and @mention):
-      create it from the same app manifest, then enter its credentials on the
+      create it from the same app manifest, then enter its secrets on the
       agent's page in idaria (Channels → Own bots). See the README.
     de: |
       ## Slack-App anlegen
@@ -148,7 +148,7 @@ setup:
       `app_mentions:read`, `chat:write`, `im:history`,
       `channels:history`, `groups:history`, `mpim:history`, `users:read`,
       `channels:read`, `groups:read`, `im:read`, `mpim:read`
-      (die vier `*:read`-Scopes lassen den Bot lesen, wer in einer Unterhaltung ist: in
+      (die vier `*:read`-Scopes lassen den Bot lesen, wer in einem Chat ist: in
       Channels und Gruppenchats antworten Agenten nur, wenn die Mitgliederliste bekannt ist;
       optional: `users:read.email`, damit die Personensuche der Conductor-Schritte E-Mail-Adressen zeigt und abgleicht;
       optional: `reactions:write`, damit ein moderierender Agent einen Beitrag mit 👍 bestätigt statt mit einer Antwort;
@@ -195,19 +195,19 @@ setup:
       ### Eigene App pro Agent
       Die App in diesem Setup ist gemeinsam: Agenten erreichst du darüber mit `/agent`.
       Ein Agent kann auch eine eigene Slack-App haben (eigener Name, Avatar und
-      @Erwähnung): lege sie aus demselben App-Manifest an und trage ihre Zugangsdaten
+      @Erwähnung): lege sie aus demselben App-Manifest an und trage ihre Secrets
       auf der Agent-Seite in idaria ein (Kanäle → Eigene Bots). Siehe README.
   fields:
     - key: "bot_token"
       type: "secret"
       label: "Bot User OAuth Token (xoxb-…)"
-      help: "OAuth & Permissions → Bot User OAuth Token. Benötigte Bot-Scopes: app_mentions:read, chat:write, im:history, channels:history, groups:history, mpim:history, users:read, channels:read, groups:read, im:read, mpim:read (optional users:read.email für die Personensuche, reactions:write für die 👍-Bestätigung von Beiträgen, reactions:read für Reaktionen in moderierten Unterhaltungen). Die *:read-Scopes liefern die Mitgliederliste; ohne sie antwortet der Bot in Gruppen nicht."
+      help: "OAuth & Permissions → Bot User OAuth Token. Benötigte Bot-Scopes: app_mentions:read, chat:write, im:history, channels:history, groups:history, mpim:history, users:read, channels:read, groups:read, im:read, mpim:read (optional users:read.email für die Personensuche, reactions:write für die 👍-Bestätigung von Beiträgen, reactions:read für Reaktionen in moderierten Chats). Die *:read-Scopes liefern die Mitgliederliste; ohne sie antwortet der Bot in Gruppen nicht."
       required: true
 
     - key: "public_base_url"
       type: "url"
       label: "Public HTTPS Base-URL (Events API)"
-      help: "Öffentliche HTTPS-Origin, unter der die Middleware erreichbar ist (z.B. https://bot.example.com). GESETZT → Events-API-Modus: gib auf der Plugin-Seite die öffentlichen Pfade `/api/slack/events`, `/api/slack/commands` und `/api/slack/agent-bots` frei und trage `<base>/api/slack/events` in deiner Slack-App unter Event Subscriptions als Request URL ein. LEER → Socket-Mode-Fallback (kein Public-Host, gut für lokale Dev)."
+      help: "Öffentliche HTTPS-Origin, unter der der Kernel erreichbar ist (z.B. https://bot.example.com). GESETZT → Events-API-Modus: gib auf der Plugin-Seite die öffentlichen Pfade `/api/slack/events`, `/api/slack/commands` und `/api/slack/agent-bots` frei und trage `<base>/api/slack/events` in deiner Slack-App unter Event Subscriptions als Request URL ein. LEER → Socket-Mode-Fallback (kein Public-Host, gut für lokale Dev)."
       required: false
 
     - key: "signing_secret"
@@ -242,7 +242,7 @@ setup:
     - key: "allowlist"
       type: "string"
       label: "Allowlist (optional)"
-      help: "Komma-getrennte Slack-Channel-IDs (C…) und/oder User-IDs (U…), die mit dem Bot interagieren dürfen. Leer = alle erlaubten Konversationen."
+      help: "Komma-getrennte Slack-Channel-IDs (C…) und/oder User-IDs (U…), die mit dem Bot interagieren dürfen. Leer = alle erlaubten Chats."
       required: false
       default: ""
 
@@ -251,12 +251,12 @@ setup:
 # ---------------------------------------------------------------------------
 # Permissions. Slack tokens live in the vault (ctx.secrets), so no ctx.memory
 # auth-state persistence is needed. network.outbound is declared for the
-# operator permissions summary — the Slack WebClient + Socket Mode client open
+# administrator's permissions summary — the Slack WebClient + Socket Mode client open
 # their own connections (they do not route through ctx.http), so this list is
 # descriptive, not enforced for this plugin.
 # ---------------------------------------------------------------------------
 permissions:
-  # Spec 2042 §5.3 — agents' own apps: their credentials are stored per app in
+  # Spec 2042 §5.3 — agents' own apps: their secrets are stored per app in
   # this plugin's vault (`agent_app_<member id>`). Gates ctx.secrets.set/delete.
   secrets:
     runtime_write: true
@@ -271,7 +271,7 @@ permissions:
       - "slack.com"
       - "*.slack.com"
   # The three Events API mounts. Slack posts without an idaria session, so the
-  # kernel's session gate answers them 401 until the operator grants these
+  # kernel's session gate answers them 401 until the administrator grants these
   # prefixes (plugin page → public paths). Each handler authenticates the
   # request itself: Slack's `X-Slack-Signature` HMAC over the raw body with
   # the app's Signing Secret, within a 5-minute window; nothing is parsed or
@@ -288,13 +288,13 @@ permissions:
 # `ctx.services.get`, retiring the `@idaria/channel-slack` row in
 # `STANDALONE_LEGACY_SERVICE_GRANTS_2026_08_20`.
 #
-# `requires:` — `chatAgent@^1` is the orchestrator-published ChatAgentBundle
+# `requires:` — `chatAgent@^1` is the ChatAgentBundle the agent runtime publishes
 # (`resolveChatAgent` throws "orchestrator unavailable" when absent), and
 # `@idaria/orchestrator` declares `provides: chatAgent@1`, so the capability
-# resolver resolves the edge and orders the orchestrator first.
+# resolver resolves the edge and orders the agent runtime first.
 #
-# `optional_requires:` — `channelResolver@1` is the multi-orchestrator
-# per-turn router, published by the middleware kernel rather than a plugin
+# `optional_requires:` — `channelResolver@1` is the multi-agent
+# per-turn router, published by the kernel rather than a plugin
 # manifest, and its absence is survivable (every turn falls back to the
 # default chatAgent). A `requires:` entry would be permanently unresolved and
 # drop the channel from the eligible set; `optional_requires:` grants the same
@@ -313,7 +313,7 @@ optional_requires:
 provides: []
 
 # Generic admin-UI iframe surface (rendered by web-ui for any plugin that
-# declares admin_ui_path). This is where the operator sees connection status,
+# declares admin_ui_path). This is where the administrator sees connection status,
 # the linked workspace, and can trigger a reconnect.
 admin_ui_path: "/api/slack-channel/admin/index.html"
 

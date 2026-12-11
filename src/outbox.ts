@@ -22,7 +22,7 @@ export interface SlackSink {
   sendEphemeral(channel: string, user: string, text: string): Promise<void>;
 }
 
-/** Where one message goes, and which conversation its speaker history belongs to. */
+/** Where one message goes, and which chat its speaker history belongs to. */
 export interface DeliveryTarget {
   readonly conversationId: string;
   /** Session scope: the unit INV-4 reasons about ("several agents spoke here"). */
@@ -63,22 +63,22 @@ export function systemAnswer(code: SystemNotice['code'], text: string, locale = 
  * false and the SDK adds a name line where several agents speak. An agent's
  * own app (spec 2042 §5.3) IS that agent: its outbox has `nativeIdentity`
  * true and never adds one. The speaker history is process-local: after a restart the first
- * answer of a one-agent conversation again gets no name line, and a
- * multi-agent conversation is recognised again from its second speaker on.
+ * answer of a one-agent chat again gets no name line, and a
+ * multi-agent chat is recognised again from its second speaker on.
  */
 export class SlackOutbox {
   constructor(
     private readonly sink: SlackSink,
     private readonly speakerHistory: SpeakerHistoryStore = new InMemorySpeakerHistoryStore(),
     private readonly nativeIdentity = false,
-    /** The question the last answer showed as numbered text, per conversation (criterion 30). */
+    /** The question the last answer showed as numbered text, per chat (criterion 30). */
     private readonly pendingInteractives: PendingInteractiveStore = new InMemoryPendingInteractiveStore(),
   ) {}
 
   /**
    * The message the agent should receive for a person's text: the value of the
    * option they picked when it answers the choice/topic/slots question the
-   * last answer of this conversation showed as numbered text; else the text
+   * last answer of this chat showed as numbered text; else the text
    * unchanged (spec 2042 §6 criterion 30).
    */
   resolveTypedReply(conversationKey: string, text: string): string {

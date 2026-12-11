@@ -8,7 +8,7 @@ import { stripMention } from './inbound.js';
 import { SLACKBOT_USER_ID, type SlackMemberProfile } from './slackProfiles.js';
 
 /**
- * The Slack events besides a new message that a moderated conversation needs
+ * The Slack events besides a new message that a moderated chat needs
  * (spec 2043 §5.3, §5.5): edits, deletions, reactions and members joining or
  * leaving. Our own minimal shapes, like `SlackMessageEvent`: only the fields
  * read, narrowed by runtime guards in {@link routeSlackEvent}.
@@ -134,8 +134,8 @@ export function mentionsUser(text: string | undefined, userId: string): boolean 
 
 /**
  * Translates Slack's edit, deletion, reaction and membership events into the
- * kernel's conversation records. Every method is fire-and-forget and never
- * throws: a moderated conversation must not lose its turn path because one
+ * kernel's chat records. Every method is fire-and-forget and never
+ * throws: a moderated chat must not lose its turn path because one
  * record could not be built. Starts no turn.
  */
 export class SlackConversationEvents {

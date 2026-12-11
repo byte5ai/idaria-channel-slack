@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Texts use the words of the binding idaria glossary of 2026-12-08 (`docs/terminology.md` in byte5ai/idaria): README, setup guide and field help, code comments, log lines. Administrator (was operator, Betreiber), chat (was conversation, Unterhaltung, Konversation, where idaria's chat is meant; Slack's own conversation object keeps its name), moderator and moderation (was facilitator, facilitation), secrets (was credentials, Zugangsdaten), kernel (was Middleware, core), agent runtime (was orchestrator), model provider (was LLM provider), idaria Hub (was plugin hub), Konsultation, Tools, Genehmigungen. The notice for a chat without an agent now reads „Für diesen Chat ist kein Agent eingerichtet.“ Code names, manifest keys and codes such as `unsupported_conversation` and `invalid_credentials` are unchanged; they follow the kernel.
+
 ## 0.9.0
 
 - **Events API mode works again (#20).** The kernel answered every Slack request with 401: the webhook routes were registered without options and so sat behind the session gate, and the router read the body itself after the kernel's global JSON parser had already consumed it, so the signature check had no bytes. The three webhook routes are now separate `ctx.routes` registrations with `auth: 'custom'` and `body: 'raw'` at exactly `/api/slack/events`, `/api/slack/commands` and `/api/slack/agent-bots`, which the manifest declares in `permissions.public_paths`. The routers verify the signature over `req.rawBody` first and parse afterwards (JSON for events, form fields for slash commands).

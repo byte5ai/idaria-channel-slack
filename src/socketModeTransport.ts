@@ -87,9 +87,9 @@ export class SocketModeTransport {
     }
   }
 
-  /** Operator-initiated reconnect: tear down the socket and re-open it. */
+  /** Administrator-initiated reconnect: tear down the socket and re-open it. */
   async reconnect(): Promise<void> {
-    this.deps.log('info', 'operator requested Slack reconnect');
+    this.deps.log('info', 'administrator requested Slack reconnect');
     try {
       await this.socket?.disconnect();
     } catch {
