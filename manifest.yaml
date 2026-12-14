@@ -21,7 +21,7 @@ identity:
   kind: "channel"
   domain: "slack"
   name: "Slack"
-  version: "0.9.0"                         # === package.json "version"
+  version: "0.10.0"                         # === package.json "version"
   description: "Slack-Kanal via Events API (Webhook, prod-empfohlen) oder Socket Mode (Fallback ohne Public-Host). Routet Slack-DMs und @Mentions an deine Agenten."
   authors:
     - name: "byte5 GmbH"
