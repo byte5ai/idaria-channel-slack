@@ -31,13 +31,13 @@ There are two transports:
 
 ## How it works in idaria
 
-A channel plugin (`kind: channel`). The idaria kernel activates it from `manifest.yaml`, then it receives Slack events over the webhook or the socket, forwards each message to the agent runtime, and posts the response back to Slack. You need a model provider assigned to the agent runtime first, otherwise there is nothing to answer with.
+A channel plugin (`kind: channel`). The idaria kernel activates it from `manifest.yaml`, then it receives Slack events over the webhook or the socket, forwards each message to the agent runtime, and posts the response back to Slack. You need a model assigned to your agents first, otherwise there is nothing to answer with.
 
 ## Install
 
 1. Install from the [idaria Hub](https://hub.idaria.ai) in idaria Admin (Store, Upload), or drop the built ZIP in directly.
 2. Fill in the setup fields below. There is no API key for this plugin.
-3. Assign a model to the agent runtime first, so the chat agent has a model to run on.
+3. Assign a model to your agents first, so the chat agent has a model to run on.
 
 ## Agents in Slack
 

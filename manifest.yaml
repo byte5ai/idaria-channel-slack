@@ -41,10 +41,10 @@ compat:
   # (plugin-api 1.82.0, channel-sdk 0.3.9; byte5ai/idaria#2151).
   # 0.7.0 raises it to 1.87.0: typed replies to answer elements use the
   # channel-sdk 0.3.13 PendingInteractiveStore (round G4, criterion 30).
-  # Lower bound = exact @idaria/plugin-api devDependency (ADR 0405 §8); 1.120.0 is
-  # the first version on npm. (Earlier lower bound: 1.87.0.) The next release
-  # raises it to 2.0.0, the kernel that renamed its code names to the glossary
-  # (byte5ai/idaria#2978): chatId, chatDelivery, ChatSendProvider.
+  # Lower bound = exact @idaria/plugin-api devDependency (ADR 0405 §8).
+  # 0.10.0 raises it to 2.0.0, the kernel that renamed its code names to the
+  # glossary (byte5ai/idaria#2978): chatId, chatDelivery, ChatSendProvider.
+  # (Earlier lower bounds: 1.87.0, 1.120.0.)
   core: ">=2.0.0 <3.0"
   node: ">=20"
 
@@ -67,7 +67,8 @@ lifecycle:
 # required:false here and validated at runtime with a clear error. self_test
 # stays false: validating a token needs a live Slack round-trip, which the
 # post-submit onConfigure smoke probe does not perform for a channel. The
-# connection status (incl. a bad-token error) is surfaced in the admin UI.
+# connection status (incl. a bad-token error) is shown on the plugin's admin
+# page in idaria Admin.
 # ---------------------------------------------------------------------------
 setup:
   guide:

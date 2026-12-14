@@ -1,6 +1,6 @@
 /**
  * A stand-in for the idaria kernel's plugin route stack, in the kernel's
- * production order (middleware `index.ts`, `platform/pluginContext.ts`,
+ * production order (kernel `index.ts`, `platform/pluginContext.ts`,
  * `pluginRouteRegistry.ts`, `pluginRawBodyMount.ts`, `publicPathMount.ts`):
  *
  *   register()   auth ≠ 'session' or body 'raw' only beneath a declared
