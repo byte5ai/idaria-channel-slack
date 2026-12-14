@@ -117,7 +117,7 @@ test('reads only Slack conversations from a ref', () => {
 
 test('delivers to a reference the kernel migrated from `conversationId` to `chatId` (byte5ai/idaria#2978)', async () => {
   // What plugin 0.9.0 stored: { kind, channelId, conversationId, conversationKey, threadTs, asChannelKey }.
-  // The kernel's migration (core 0161) renamed `conversationId` only; `conversationKey` is this plugin's own key.
+  // The kernel migration 0161 renamed `conversationId` only; `conversationKey` is this plugin's own key.
   const migrated = {
     kind: 'channel',
     channelId: CHANNEL_ID,

@@ -80,8 +80,8 @@ export function parseDeliveryRef(
     return undefined;
   }
   const chatId = ref['chatId'];
-  // A ref stored before core 2.x carries this plugin's own key under its old
-  // name: the kernel's migration renamed `conversationId` only (core 0161).
+  // A ref stored before kernel 2.x carries this plugin's own key under its old
+  // name: the kernel's migration renamed `conversationId` only (kernel migration 0161).
   const storedKey = ref['chatKey'] ?? ref['conversationKey'];
   const chatKey = typeof storedKey === 'string' ? storedKey : `${SLACK_CHANNEL_TYPE}:${chatId}`;
   const threadTs = typeof ref['threadTs'] === 'string' ? ref['threadTs'] : undefined;

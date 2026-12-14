@@ -5,7 +5,7 @@
  * deliveries).
  *
  * It is intentionally a plain mutable object — there is exactly one logical
- * writer at a time and N readers (admin-UI poll requests), and the fields are
+ * writer at a time and N readers (admin page poll requests), and the fields are
  * independent scalars, so no locking is needed.
  */
 
