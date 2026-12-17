@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { ChatAgent, ConversationRoster, ConversationRosterProvider, IncomingTurn } from '@idaria/channel-sdk';
+import type { ChatAgent, ChatRoster, ChatRosterProvider, IncomingTurn } from '@idaria/channel-sdk';
 
 import { buildIncomingTurn, type SlackMessageEvent } from '../src/inbound.js';
 import { handleSlackTurn, type TurnDeps } from '../src/turn.js';
@@ -19,18 +19,18 @@ function turnFor(over: Partial<SlackMessageEvent> = {}): IncomingTurn {
   return buildIncomingTurn('slack-1', ev, ev.text ?? '', 'T1', {});
 }
 
-function rosterOf(roster: ConversationRoster | undefined, seen: string[] = []): ConversationRosterProvider {
+function rosterOf(roster: ChatRoster | undefined, seen: string[] = []): ChatRosterProvider {
   return {
     channelType: 'slack',
-    getRoster: async (conversationId: string) => {
-      seen.push(conversationId);
+    getRoster: async (chatId: string) => {
+      seen.push(chatId);
       return roster;
     },
   };
 }
 
-const COMPLETE: ConversationRoster = {
-  conversationType: 'group',
+const COMPLETE: ChatRoster = {
+  chatType: 'group',
   participants: [
     { userRef: { kind: 'slack-user', id: 'U1' } },
     { userRef: { kind: 'slack-user', id: 'U2' } },

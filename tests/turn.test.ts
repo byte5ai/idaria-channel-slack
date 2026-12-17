@@ -53,8 +53,8 @@ test('the user text reaches the agent unchanged, /agent included, with origin an
   assert.equal(seen[0]?.userMessage, '/agent Mira');
   assert.equal(seen[0]?.userId, 'U1');
   assert.equal(seen[0]?.origin?.channelType, 'slack');
-  assert.equal(seen[0]?.origin?.conversationType, 'group');
-  assert.equal(seen[0]?.origin?.channelConversationId, 'C1');
+  assert.equal(seen[0]?.origin?.chatType, 'group');
+  assert.equal(seen[0]?.origin?.channelChatId, 'C1');
   assert.deepEqual(seen[0]?.origin?.principal, { kind: 'user', userId: 'slack-user:u1' });
   assert.equal(outbox.sink.calls[0]?.text, 'Du sprichst jetzt mit Mira.');
 });
@@ -66,7 +66,7 @@ test('a DM is a direct conversation with a personal origin scope', async () => {
     deps({ outbox, defaultAgent: agentReturning(answer('ok'), seen) }),
     turnFor({ channel: 'D1', channel_type: 'im' }),
   );
-  assert.equal(seen[0]?.origin?.conversationType, 'direct');
+  assert.equal(seen[0]?.origin?.chatType, 'direct');
   assert.deepEqual(seen[0]?.origin?.scope, { kind: 'personal', userId: 'U1' });
   assert.equal(outbox.sink.calls[0]?.threadTs, undefined);
 });
@@ -399,7 +399,7 @@ test('a failing slow turn ends in a system notice after the acknowledgement, nev
   assert.equal(outbox.answers[0]?.speaker?.kind, 'agent', 'the acknowledgement is the agent');
   assert.equal(outbox.answers[1]?.speaker?.kind, 'system', 'the failure is a system notice, not the agent');
   assert.equal(outbox.answers[1]?.systemNotice?.code, 'agent_error');
-  assert.ok(logs.some((m) => m.includes('failed to handle Slack turn')), 'the failure is logged for the operator');
+  assert.ok(logs.some((m) => m.includes('failed to handle Slack turn')), 'the failure is logged for the administrator');
 });
 
 test('a failing slash command answers with the notice through its response_url', async () => {

@@ -22,11 +22,11 @@ export interface SlackSink {
   sendEphemeral(channel: string, user: string, text: string): Promise<void>;
 }
 
-/** Where one message goes, and which conversation its speaker history belongs to. */
+/** Where one message goes, and which chat its speaker history belongs to. */
 export interface DeliveryTarget {
-  readonly conversationId: string;
+  readonly chatId: string;
   /** Session scope: the unit INV-4 reasons about ("several agents spoke here"). */
-  readonly conversationKey: string;
+  readonly chatKey: string;
   readonly threadTs?: string;
   /** Slash commands: reply here (ephemeral) instead of posting. */
   readonly responseUrl?: string;
@@ -63,26 +63,26 @@ export function systemAnswer(code: SystemNotice['code'], text: string, locale = 
  * false and the SDK adds a name line where several agents speak. An agent's
  * own app (spec 2042 §5.3) IS that agent: its outbox has `nativeIdentity`
  * true and never adds one. The speaker history is process-local: after a restart the first
- * answer of a one-agent conversation again gets no name line, and a
- * multi-agent conversation is recognised again from its second speaker on.
+ * answer of a one-agent chat again gets no name line, and a
+ * multi-agent chat is recognised again from its second speaker on.
  */
 export class SlackOutbox {
   constructor(
     private readonly sink: SlackSink,
     private readonly speakerHistory: SpeakerHistoryStore = new InMemorySpeakerHistoryStore(),
     private readonly nativeIdentity = false,
-    /** The question the last answer showed as numbered text, per conversation (criterion 30). */
+    /** The question the last answer showed as numbered text, per chat (criterion 30). */
     private readonly pendingInteractives: PendingInteractiveStore = new InMemoryPendingInteractiveStore(),
   ) {}
 
   /**
    * The message the agent should receive for a person's text: the value of the
    * option they picked when it answers the choice/topic/slots question the
-   * last answer of this conversation showed as numbered text; else the text
+   * last answer of this chat showed as numbered text; else the text
    * unchanged (spec 2042 §6 criterion 30).
    */
-  resolveTypedReply(conversationKey: string, text: string): string {
-    return resolveTypedInteractiveReply(this.pendingInteractives, conversationKey, text).text;
+  resolveTypedReply(chatKey: string, text: string): string {
+    return resolveTypedInteractiveReply(this.pendingInteractives, chatKey, text).text;
   }
 
   /** Render and send one answer. Returns false when there was nothing to say. */
@@ -97,18 +97,18 @@ export class SlackOutbox {
   async deliverMessage(answer: SemanticAnswer, target: DeliveryTarget): Promise<{ sent: boolean; messageId?: string }> {
     const text = renderSlackAnswer(answer, {
       nativeIdentity: this.nativeIdentity,
-      conversationKey: target.conversationKey,
+      chatKey: target.chatKey,
       speakerHistory: this.speakerHistory,
       pendingInteractives: this.pendingInteractives,
     });
     if (text.length === 0) return { sent: false };
     let messageId: string | undefined;
     if (target.responseUrl && target.followUp && target.commandUserId) {
-      await this.sink.sendEphemeral(target.conversationId, target.commandUserId, text);
+      await this.sink.sendEphemeral(target.chatId, target.commandUserId, text);
     } else if (target.responseUrl && !target.followUp) {
       await this.sink.replyToCommand(target.responseUrl, text);
     } else {
-      messageId = await this.sink.sendText(target.conversationId, text, target.threadTs);
+      messageId = await this.sink.sendText(target.chatId, text, target.threadTs);
     }
     return { sent: true, ...(messageId ? { messageId } : {}) };
   }

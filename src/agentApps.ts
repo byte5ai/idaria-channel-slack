@@ -1,14 +1,14 @@
 /**
  * Agents' own Slack apps (spec 2042 §5.3, §8 item 20).
  *
- * An operator gives an agent an app of its own: a Slack app created from the
+ * An administrator gives an agent an app of its own: a Slack app created from the
  * same app manifest as the channel's app, named like the agent, installed to
- * the workspace. Its credentials are entered on the agent's page in idaria:
+ * the workspace. Its secrets are entered on the agent's page in idaria:
  * the Bot User OAuth Token (`xoxb-…`) and, matching the channel's transport,
  * the Signing Secret (Events API, `public_base_url` set) or an App-Level
  * Token (`xapp-…`, Socket Mode). The kernel hands them to
  * {@link createSlackAgentIdentityProvider} once; this plugin checks the bot
- * token with `auth.test`, keeps the credentials in its own vault
+ * token with `auth.test`, keeps the secrets in its own vault
  * (`agent_app_<member id>`), starts the app and returns its routing key
  * `slack-bot:<member id>`. The kernel stores (agent, key) and from then on
  * routes every turn through that app to the agent, and posts the agent's
@@ -24,9 +24,9 @@ import type {
   AgentIdentityField,
   AgentIdentityProvider,
   AgentIdentityRefusal,
-  ConversationRoster,
-  ConversationRosterProvider,
-  ConversationRosterRequest,
+  ChatRoster,
+  ChatRosterProvider,
+  ChatRosterRequest,
 } from '@idaria/channel-sdk';
 
 import { SLACK_CHANNEL_TYPE } from './renderer.js';
@@ -34,14 +34,14 @@ import { slackBotChannelKey } from './slackChannel.js';
 import type { SlackReadinessSource } from './slackReadiness.js';
 import type { SlackSendBot } from './slackSendProviders.js';
 
-/** Vault key of an agent app's credentials (JSON). */
+/** Vault key of an agent app's secrets (JSON). */
 export const AGENT_APP_PREFIX = 'agent_app_';
 const BOT_TOKEN_RE = /^xoxb-[A-Za-z0-9-]{20,}$/;
 const APP_TOKEN_RE = /^xapp-[A-Za-z0-9-]{20,}$/;
 const SIGNING_SECRET_RE = /^[a-f0-9]{32}$/i;
 const PRESENCE_TTL_MS = 60_000;
 
-/** The credentials of one agent app, as stored in the vault. */
+/** The secrets of one agent app, as stored in the vault. */
 export interface AgentAppCredentials {
   readonly bot_token: string;
   readonly signing_secret?: string;
@@ -87,10 +87,10 @@ export interface SlackAgentApp {
   readonly botUserId: string;
   readonly name: string;
   readonly send: SlackSendBot;
-  readonly roster: ConversationRosterProvider;
+  readonly roster: ChatRosterProvider;
   /** Membership, scopes: what the readiness check reads of this app. */
   readonly readiness: SlackReadinessSource;
-  isMemberOf(conversationId: string): Promise<boolean>;
+  isMemberOf(chatId: string): Promise<boolean>;
   status(): 'connected' | 'connecting' | 'error';
   close(): Promise<void>;
 }
@@ -99,7 +99,7 @@ export interface SlackAgentApp {
 export interface SlackDefaultApp {
   channelKey(): string | undefined;
   readonly send: SlackSendBot;
-  readonly roster: ConversationRosterProvider;
+  readonly roster: ChatRosterProvider;
   readonly readiness: SlackReadinessSource;
   /** The bot token of the installation's own app, to refuse it as an agent app. */
   readonly botToken: string;
@@ -181,20 +181,20 @@ export class SlackAppFleet {
     return this.agentApps.get(asChannelKey as string)?.readiness;
   }
 
-  rosterProvider(): ConversationRosterProvider {
+  rosterProvider(): ChatRosterProvider {
     return {
       channelType: SLACK_CHANNEL_TYPE,
-      getRoster: (conversationId: string, opts?: ConversationRosterRequest): Promise<ConversationRoster | undefined> => {
+      getRoster: (chatId: string, opts?: ChatRosterRequest): Promise<ChatRoster | undefined> => {
         const key = opts?.asChannelKey?.trim().toLowerCase();
-        if (this.isDefaultKey(key)) return this.defaultApp.roster.getRoster(conversationId, opts);
+        if (this.isDefaultKey(key)) return this.defaultApp.roster.getRoster(chatId, opts);
         const app = key === undefined ? undefined : this.agentApps.get(key);
-        return app ? app.roster.getRoster(conversationId, opts) : Promise.resolve(undefined);
+        return app ? app.roster.getRoster(chatId, opts) : Promise.resolve(undefined);
       },
     };
   }
 
-  async presentIn(conversationId: string): Promise<readonly string[]> {
-    const id = conversationId.trim();
+  async presentIn(chatId: string): Promise<readonly string[]> {
+    const id = chatId.trim();
     if (!id) return [];
     const cached = this.presence.get(id);
     if (cached && Date.now() - cached.at < PRESENCE_TTL_MS) return cached.keys;
@@ -272,7 +272,7 @@ function errorMessage(err: unknown): string {
 
 const isRefusal = (value: object): value is AgentIdentityRefusal => (value as { ok?: unknown }).ok === false;
 
-/** The credentials the transport needs, or why they are not usable. */
+/** The secrets the transport needs, or why they are not usable. */
 export function credentialsFor(
   mode: 'webhook' | 'socket',
   raw: Readonly<Record<string, string>>,
@@ -291,7 +291,7 @@ export function credentialsFor(
   return { bot_token: botToken, app_token: appToken };
 }
 
-/** Which app the credentials are, or why they are refused. */
+/** Which app the secrets are, or why they are refused. */
 async function appOf(
   deps: AgentAppDeps,
   raw: Readonly<Record<string, string>>,
@@ -352,7 +352,7 @@ export function createSlackAgentIdentityProvider(deps: AgentAppDeps): AgentIdent
       await deps.fleet.remove(key)?.close();
       const member = /^slack-bot:([a-z0-9]+)$/.exec(key)?.[1];
       if (member) await deps.secrets.delete(`${AGENT_APP_PREFIX}${member}`);
-      deps.log('info', `agent app ${key} stopped and its credentials removed`);
+      deps.log('info', `agent app ${key} stopped and its secrets removed`);
     },
     async status(channelKey) {
       const key = channelKey.trim().toLowerCase();
@@ -362,10 +362,10 @@ export function createSlackAgentIdentityProvider(deps: AgentAppDeps): AgentIdent
         return { state: state === 'error' ? 'stopped' : 'running', detail: state };
       }
       if (deps.fleet.isRetrying(key)) return { state: 'unknown', detail: 'Slack is not reachable; the app starts as soon as it is' };
-      return { state: 'stopped', detail: 'the app is not running in this installation (credentials missing or rejected)' };
+      return { state: 'stopped', detail: 'the app is not running in this installation (secrets missing or rejected)' };
     },
     defaultChannelKey: () => deps.fleet.defaultApp.channelKey(),
-    presentIn: (conversationId) => deps.fleet.presentIn(conversationId),
+    presentIn: (chatId) => deps.fleet.presentIn(chatId),
   };
 }
 
@@ -373,7 +373,7 @@ export function createSlackAgentIdentityProvider(deps: AgentAppDeps): AgentIdent
 export const BOOT_RETRY_DELAYS_MS: readonly number[] = [5_000, 15_000, 60_000, 300_000];
 
 /**
- * Start every agent app whose credentials are in the vault (boot), all at
+ * Start every agent app whose secrets are in the vault (boot), all at
  * once. A token Slack REJECTS stays where it is and the app stays stopped;
  * any other failure (Slack unreachable during a deploy) is retried with backoff.
  */
@@ -392,7 +392,7 @@ export async function startStoredAgentApps(
         if (!raw) return;
         credentials = credentialsFor(deps.mode, JSON.parse(raw) as Record<string, string>);
       } catch {
-        deps.log('warn', `agent app from vault key ${key} not started: unreadable credentials`);
+        deps.log('warn', `agent app from vault key ${key} not started: unreadable secrets`);
         return;
       }
       if (typeof credentials === 'string') {

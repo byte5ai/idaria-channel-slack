@@ -27,7 +27,7 @@ test('a fully read channel is complete, with the bot as self', async () => {
   });
   const roster = await provider.getRoster('C1');
   assert.equal(provider.channelType, 'slack');
-  assert.equal(roster?.conversationType, 'group');
+  assert.equal(roster?.chatType, 'group');
   assert.equal(roster ? rosterStatusOf(roster) : undefined, 'complete');
   assert.equal(roster?.partial, false);
   assert.equal(roster?.readAt, '2026-11-20T10:00:00.000Z');
@@ -42,7 +42,7 @@ test('a DM id is a direct conversation', async () => {
     channel: source(async () => ({ memberIds: ['U1', 'UBOT'], truncated: false })),
     log: () => undefined,
   });
-  assert.equal((await provider.getRoster('D1'))?.conversationType, 'direct');
+  assert.equal((await provider.getRoster('D1'))?.chatType, 'direct');
 });
 
 test('a list cut at the cap is partial, never complete', async () => {
@@ -67,7 +67,7 @@ test('a refused read is unknown with the missing scope named, and is not cached'
   assert.deepEqual(bad?.participants, []);
   assert.match(bad?.statusDetail ?? '', /groups:read/);
   assert.equal(logs.length, 1);
-  fail = false; // the operator adds the scope: effective on the very next read
+  fail = false; // the administrator adds the scope: effective on the very next read
   const good = await provider.getRoster('G1');
   assert.equal(good ? rosterStatusOf(good) : undefined, 'complete');
 });
@@ -181,7 +181,7 @@ test('profile lookups per read are capped', async () => {
   assert.equal(roster?.participants.filter((p) => p.isBot === true).length, ROSTER_PROFILE_LOOKUPS_MAX);
 });
 
-test('members carry their Slack display name, so a facilitator can list them (slack#6)', async () => {
+test('members carry their Slack display name, so a moderator can list them (slack#6)', async () => {
   const names: Record<string, { isBot?: boolean; displayName?: string }> = {
     U1: { displayName: 'Marcel Wege' },
     U2: {},

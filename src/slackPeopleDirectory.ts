@@ -31,7 +31,7 @@ export interface SlackUserSearch {
  * verified e-mail, else `user:slack-user:<id>`) — so awaits and reminders
  * written into `human.principal.ref` meet the turn. Needs the `users:read` bot scope (+ `users:read.email` to show
  * addresses); a missing scope answers `unavailable/not_configured`, never a
- * crash — the kernel then shows a *partial* result and the operator keeps the
+ * crash — the kernel then shows a *partial* result and the administrator keeps the
  * free-text field.
  */
 export function createSlackPeopleDirectoryProvider(opts: {

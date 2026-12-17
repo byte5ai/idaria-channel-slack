@@ -292,7 +292,7 @@ describe('Events API through the kernel route stack', () => {
     }
   });
 
-  test('until the operator grants the paths the kernel answers Slack 401', async () => {
+  test('until the administrator grants the paths the kernel answers Slack 401', async () => {
     const { channel } = fakeChannel();
     const h = await harness({ own: () => deps(channel), agentApp: () => undefined, log: () => undefined }, []);
     try {

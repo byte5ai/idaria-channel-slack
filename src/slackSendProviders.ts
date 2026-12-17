@@ -1,8 +1,8 @@
-import type { ConversationReaction } from '@idaria/plugin-api';
+import type { ChatReaction } from '@idaria/plugin-api';
 import type {
-  ConversationReactionOutcome,
-  ConversationSendOptions,
-  ConversationSendProvider,
+  ChatReactionOutcome,
+  ChatSendOptions,
+  ChatSendProvider,
   SendProviderCapabilities,
   TargetedDeliveryOutcome,
   TargetedMessage,
@@ -36,7 +36,7 @@ export interface SlackReactor {
  * The Slack emoji name of each kernel reaction (spec 2043 §5.14): `+1` is
  * Slack's thumbs-up (`:+1:`, alias `:thumbsup:`).
  */
-export const SLACK_REACTION_NAMES: Readonly<Record<ConversationReaction, string>> = Object.freeze({ acknowledge: '+1' });
+export const SLACK_REACTION_NAMES: Readonly<Record<ChatReaction, string>> = Object.freeze({ acknowledge: '+1' });
 
 /**
  * Capabilities Slack declares: `asChannelKey` (the post goes out through
@@ -49,10 +49,10 @@ export const SLACK_REACTION_NAMES: Readonly<Record<ConversationReaction, string>
 export const SLACK_SEND_CAPABILITIES: SendProviderCapabilities = Object.freeze({ mentions: true, asChannelKey: true });
 
 /**
- * The conversation provider also sets reactions (`react`, spec 2043 §5.14):
+ * the chat provider also sets reactions (`react`, spec 2043 §5.14):
  * a thumbs-up on a person's message, as exactly the app `asChannelKey` names.
  */
-export const SLACK_CONVERSATION_CAPABILITIES: SendProviderCapabilities = Object.freeze({
+export const SLACK_CHAT_CAPABILITIES: SendProviderCapabilities = Object.freeze({
   ...SLACK_SEND_CAPABILITIES,
   reactions: true,
 });
@@ -72,7 +72,7 @@ export type SlackBotLookup = (asChannelKey: string | undefined) => SlackSendBot 
 
 export interface SlackSendProviders {
   readonly targeted: TargetedSendProvider;
-  readonly conversation: ConversationSendProvider;
+  readonly chat: ChatSendProvider;
 }
 
 type Unreachable = Extract<TargetedDeliveryOutcome, { outcome: 'unreachable' }>;
@@ -123,7 +123,7 @@ const REACTION_NOT_PERMITTED = new Set(['no_permission', 'thread_locked', 'not_r
  * reached (the app's thumbs-up is there), everything else is unreachable
  * with a fixed sentence.
  */
-function reactionFailure(err: unknown, log?: LogLine): ConversationReactionOutcome {
+function reactionFailure(err: unknown, log?: LogLine): ChatReactionOutcome {
   const code = slackErrorCode(err);
   if (code === 'already_reacted') return { outcome: 'reacted' };
   if (code !== undefined && REACTION_NOT_PERMITTED.has(code)) {
@@ -189,7 +189,7 @@ export function createSlackSendProviders(lookup: SlackBotLookup, log?: LogLine):
     unreachable('not_permitted', `no Slack app '${String(asChannelKey)}' runs in this installation; nothing was posted`);
   const isBot = (value: SlackSendBot | Unreachable): value is SlackSendBot => 'outbox' in value;
 
-  const post = async (opts: SlackSendBot, conversationId: string, message: TargetedMessage): Promise<TargetedDeliveryOutcome> => {
+  const post = async (opts: SlackSendBot, chatId: string, message: TargetedMessage): Promise<TargetedDeliveryOutcome> => {
     const refused = refusedStructure(message);
     if (refused) return refused;
     const text = proactiveText(message);
@@ -197,7 +197,7 @@ export function createSlackSendProviders(lookup: SlackBotLookup, log?: LogLine):
     try {
       const { messageId } = await opts.outbox.deliverMessage(
         { text, speaker: SYSTEM_SPEAKER },
-        { conversationId, conversationKey: `${SLACK_CHANNEL_TYPE}:${conversationId}` },
+        { chatId, chatKey: `${SLACK_CHANNEL_TYPE}:${chatId}` },
       );
       // The Slack `ts`: what a typed reply to this message points at (the kernel's open question).
       return { outcome: 'delivered', ...(messageId ? { messageId } : {}) };
@@ -219,44 +219,44 @@ export function createSlackSendProviders(lookup: SlackBotLookup, log?: LogLine):
   };
 
   /**
-   * A reaction on a person's message: `conversationId` is the Slack channel id
+   * A reaction on a person's message: `chatId` is the Slack channel id
    * and `messageId` the message `ts`, as the inbound `created` event reported
    * them. Only as the app `asChannelKey` names; no key, an unknown key or an
    * unknown reaction is refused, never set through another app.
    */
   const react = async (
-    conversationId: string,
+    chatId: string,
     messageId: string,
-    reaction: ConversationReaction,
+    reaction: ChatReaction,
     reactOpts: { asChannelKey: string },
-  ): Promise<ConversationReactionOutcome> => {
+  ): Promise<ChatReactionOutcome> => {
     const key = typeof reactOpts?.asChannelKey === 'string' ? reactOpts.asChannelKey.trim() : '';
     if (key.length === 0) return unreachable('not_permitted', 'a reaction needs the Slack app it is set as; nothing was set');
     const bot = botFor(key);
     if (!isBot(bot)) return bot;
     const name = Object.hasOwn(SLACK_REACTION_NAMES, reaction) ? SLACK_REACTION_NAMES[reaction] : undefined;
     if (!name) return unreachable('channel_error', `Slack has no reaction '${String(reaction)}'`);
-    if (!conversationId?.trim() || !messageId?.trim()) {
+    if (!chatId?.trim() || !messageId?.trim()) {
       return unreachable('channel_error', 'a reaction needs the Slack channel and the message ts');
     }
     try {
-      await bot.reactions.addReaction(conversationId.trim(), messageId.trim(), name);
+      await bot.reactions.addReaction(chatId.trim(), messageId.trim(), name);
       return { outcome: 'reacted' };
     } catch (err) {
       return reactionFailure(err, log);
     }
   };
 
-  const conversation: ConversationSendProvider = {
+  const chat: ChatSendProvider = {
     channelType: SLACK_CHANNEL_TYPE,
-    supports: SLACK_CONVERSATION_CAPABILITIES,
-    sendToConversation(conversationId: string, message: TargetedMessage, sendOpts?: ConversationSendOptions) {
+    supports: SLACK_CHAT_CAPABILITIES,
+    sendToChat(chatId: string, message: TargetedMessage, sendOpts?: ChatSendOptions) {
       const bot = botFor(sendOpts?.asChannelKey);
       if (!isBot(bot)) return Promise.resolve(bot);
-      return post(bot, conversationId, message);
+      return post(bot, chatId, message);
     },
     react,
   };
 
-  return { targeted, conversation };
+  return { targeted, chat };
 }

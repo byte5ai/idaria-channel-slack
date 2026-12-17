@@ -16,7 +16,7 @@
  *   4) zip into out/<id>-<version>.zip
  *
  * Run `npm run typecheck` separately for the tsc gate (needs the @idaria
- * type sources from the adjacent middleware checkout — see README).
+ * type sources from the adjacent kernel checkout — see README).
  */
 
 import { spawnSync } from 'node:child_process';

@@ -92,7 +92,7 @@ test('a DM and a group DM count as installed; the history scope follows the conv
 
 test('the app\'s own policy is applied: DMs off is unsupported, a channel outside the allowlist cannot read every message', async () => {
   const dmOff = await provider({ policy: { allowDms: false, allowlist: new Set() }, info: async () => ({ ...CHANNEL, isIm: true }) }).check('D1', { asChannelKey: KEY });
-  assert.deepEqual([dmOff.ready, dmOff.canReadAllMessages, dmOff.missing[0]?.code], [false, false, 'unsupported_conversation']);
+  assert.deepEqual([dmOff.ready, dmOff.canReadAllMessages, dmOff.missing[0]?.code], [false, false, 'unsupported_chat']);
   assert.match(dmOff.missing[0]?.message ?? '', /direct messages are switched off/);
   const listed = provider({ policy: { allowDms: true, allowlist: new Set(['COK', 'UANNA']) } });
   const outside = await listed.check('C1', { asChannelKey: KEY });
@@ -109,14 +109,14 @@ test('readiness reads the refreshed scopes, not the ones of init', async () => {
 
 test('the capability snapshot declares text and edits, reactions only with reactions:read', async () => {
   const at = () => new Date(5_000);
-  const snapshot = (scopes: readonly string[] | undefined, conversationId = 'C1') =>
+  const snapshot = (scopes: readonly string[] | undefined, chatId = 'C1') =>
     createSlackMeetingSource(
       (key) => (key === KEY ? { grantedScopes: scopes, conversationInfo: async () => CHANNEL } : undefined),
       at,
-    ).snapshot(conversationId, { asChannelKey: KEY });
+    ).snapshot(chatId, { asChannelKey: KEY });
   assert.deepEqual(await snapshot(ALL_SCOPES), {
     channelType: 'slack',
-    conversationId: 'C1',
+    chatId: 'C1',
     modality: 'chat',
     inputs: ['text', 'message_edits'],
     outputs: ['text', 'mentions', 'private_messages'],

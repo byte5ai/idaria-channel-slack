@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, mock, test } from 'node:test';
 
-import type { ConversationMessageEvent, IncomingTurn } from '@idaria/channel-sdk';
+import type { ChatMessageEvent, IncomingTurn } from '@idaria/channel-sdk';
 
 import type { SlackSlashCommandPayload } from '../src/inbound.js';
 import {
@@ -145,7 +145,7 @@ test('a failing profile lookup never drops the turn: German notices, id principa
 });
 
 function emitting(policy: Partial<AccessPolicy> = {}, deliveryOf?: SlackChannelDeps['deliveryOf']) {
-  const events: ConversationMessageEvent[] = [];
+  const events: ChatMessageEvent[] = [];
   const made = make(policy, undefined, { emitMessage: (e) => void events.push(e), ...(deliveryOf ? { deliveryOf } : {}) });
   return { ...made, events };
 }
@@ -159,8 +159,8 @@ test('a thread reply is emitted as a created message with replyToMessageId, keye
     {
       channelId: 'slack-1',
       channelType: 'slack',
-      conversationId: 'C1',
-      conversationType: 'group',
+      chatId: 'C1',
+      chatType: 'group',
       receivedByChannelKey: 'slack-bot:ubot',
       messageId: '200.2',
       revision: 0,
@@ -216,7 +216,7 @@ test('the mention delivered twice (app_mention and message) is emitted once', as
   assert.equal(events.length, 1);
 });
 
-test('nothing is emitted without emitConversationMessage, and the turn is unaffected', async () => {
+test('nothing is emitted without emitChatMessage, and the turn is unaffected', async () => {
   const { channel, turns } = make();
   await channel.ingest({ type: 'app_mention', channel: 'C1', user: 'U1', text: 'hi', ts: '1.1' }, 'T1');
   assert.equal(turns.length, 1);
@@ -243,15 +243,15 @@ test('slash commands, disabled DMs and non-allowlisted channels are not emitted'
 test('a DM is emitted as a direct conversation', async () => {
   const { channel, events } = emitting();
   await channel.ingest({ type: 'message', channel: 'D1', user: 'U1', text: '1', ts: '1.1', channel_type: 'im' }, 'T1');
-  assert.equal(events[0]?.conversationType, 'direct');
+  assert.equal(events[0]?.chatType, 'direct');
 });
 
 type Verdict = { answeredCard: boolean };
 const MENTION = { type: 'app_mention', channel: 'C1', user: 'U1', text: '<@UBOT> 2', ts: '400.2', thread_ts: '400.1', channel_type: 'channel' } as const;
 
-function reporting(report: (e: ConversationMessageEvent) => Promise<Verdict>, policy: Partial<AccessPolicy> = {}) {
-  const reported: ConversationMessageEvent[] = [];
-  const emitted: ConversationMessageEvent[] = [];
+function reporting(report: (e: ChatMessageEvent) => Promise<Verdict>, policy: Partial<AccessPolicy> = {}) {
+  const reported: ChatMessageEvent[] = [];
+  const emitted: ChatMessageEvent[] = [];
   const made = make(policy, undefined, {
     reportMessage: async (e) => (reported.push(e), report(e)),
     emitMessage: (e) => void emitted.push(e),
@@ -298,7 +298,7 @@ test('a report that takes too long never holds the turn: it runs after the timeo
   }
 });
 
-test('without reportConversationMessage the message is emitted and the turn runs as before', async () => {
+test('without reportChatMessage the message is emitted and the turn runs as before', async () => {
   const { channel, turns, events } = emitting();
   await channel.ingest(MENTION, 'T1');
   assert.equal(events.length, 1);
@@ -375,7 +375,7 @@ test('granted scopes are re-read through auth.test once stale; a failed refresh 
 });
 
 test('a recorded message names its author with the Slack display name (slack#6)', async () => {
-  const events: ConversationMessageEvent[] = [];
+  const events: ChatMessageEvent[] = [];
   const { channel } = make({}, async () => ({ user: { profile: { display_name: 'Marcel Wege' } } }), {
     emitMessage: (e) => void events.push(e),
     deliveryOf: () => 'all',

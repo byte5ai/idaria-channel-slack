@@ -5,7 +5,7 @@
  * deliveries).
  *
  * It is intentionally a plain mutable object — there is exactly one logical
- * writer at a time and N readers (admin-UI poll requests), and the fields are
+ * writer at a time and N readers (admin page poll requests), and the fields are
  * independent scalars, so no locking is needed.
  */
 
@@ -33,7 +33,7 @@ export interface ChannelState {
   mode: ChannelMode | null;
   /** The linked workspace + bot identity once `auth.test` resolved, or null. */
   me: SlackIdentity | null;
-  /** Last error message surfaced to the operator, or null. */
+  /** Last error message surfaced to the administrator, or null. */
   lastError: string | null;
   /** Webhook mode: Slack completed the url_verification handshake (or a live
    *  event arrived), i.e. the Request URL is confirmed reachable. */

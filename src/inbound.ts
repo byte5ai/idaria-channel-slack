@@ -103,7 +103,7 @@ export function extractText(event: SlackMessageEvent): string | undefined {
 }
 
 /** Strip the bot's own `<@U…>` mention tokens (and tidy the surrounding
- *  whitespace) so an `@bot frage…` message reaches the orchestrator as `frage…`. */
+ *  whitespace) so an `@bot frage…` message reaches the agent runtime as `frage…`. */
 export function stripMention(text: string, botUserId: string): string {
   return text
     .replace(new RegExp(`<@${botUserId}(?:\\|[^>]+)?>`, 'g'), ' ')
@@ -149,8 +149,8 @@ export function buildIncomingTurn(
   };
   return {
     channelId,
-    conversationId: event.channel,
-    conversationType: isDm ? 'direct' : 'group',
+    chatId: event.channel,
+    chatType: isDm ? 'direct' : 'group',
     userRef: {
       kind: 'slack-user',
       id: event.user ?? event.channel,

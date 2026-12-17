@@ -11,8 +11,8 @@ import {
 import { mdToSlack, renderSlackAnswer, SLACK_CHANNEL_TYPE, SLACK_DECORATIONS } from '../src/renderer.js';
 import { BEN, MIRA, answer, notice } from './helpers.js';
 
-function render(a: SemanticAnswer, conversationKey = 'slack:C1:1', history = new InMemorySpeakerHistoryStore()): string {
-  return renderSlackAnswer(a, { nativeIdentity: false, conversationKey, speakerHistory: history });
+function render(a: SemanticAnswer, chatKey = 'slack:C1:1', history = new InMemorySpeakerHistoryStore()): string {
+  return renderSlackAnswer(a, { nativeIdentity: false, chatKey, speakerHistory: history });
 }
 
 test('one agent in a conversation: no name line, ever (criterion 29)', () => {
@@ -87,7 +87,7 @@ test('no undeclared decoration reaches the user (criterion 31)', () => {
   const maximal = answer('Antwort.', MIRA, {
     followUps: [{ label: 'Mehr', prompt: 'Zeig mehr' }],
     disclaimer: 'Ohne Gewähr',
-    verifier: { status: 'verified' },
+    factCheck: { status: 'verified' },
     agentsConsulted: [{ agentId: 'a-ben', name: 'Ben' }],
     verbosity: { effective: 'brief', source: 'configured' },
   } as unknown as Partial<SemanticAnswer>);
